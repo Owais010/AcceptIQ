@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShopFlow Staging E-Commerce — AcceptIQ Target</title>
+  <!-- Real rrweb session recorder (UMD build, served from /static/) -->
+  <script src="/static/rrweb.min.js"></script>
+  <script src="/static/recording.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --radius: 8px;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 0;
+    }
+    header {
+      background: #1e293b;
+      color: #ffffff;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .badge-staging {
+      background: #f59e0b;
+      color: #000;
+      font-size: 0.75rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .build-switch-bar {
+      background: #334155;
+      padding: 0.5rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+    .build-switch-bar select {
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid #64748b;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .session-banner {
+      background: #e0e7ff;
+      color: #3730a3;
+      padding: 0.5rem 2rem;
+      font-size: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    main {
+      max-width: 1100px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 2rem;
+    }
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 1.25rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .card h3 {
+      margin: 0 0 0.5rem 0;
+      font-size: 1rem;
+    }
+    .price {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 0.75rem;
+    }
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-weight: 500;
+      width: 100%;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+    .cart-summary {
+      position: sticky;
+      top: 1rem;
+    }
+    .cart-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .qty-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .qty-btn {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+    .coupon-box {
+      display: flex;
+      gap: 0.5rem;
+      margin: 1rem 0;
+    }
+    .coupon-box input {
+      flex: 1;
+      padding: 0.4rem 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      text-transform: uppercase;
+    }
+    .calc-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 0.4rem 0;
+      font-size: 0.9rem;
+    }
+    .calc-total {
+      font-size: 1.15rem;
+      font-weight: 700;
+      border-top: 2px solid var(--border);
+      padding-top: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    .delivery-free {
+      color: var(--success);
+      font-weight: 700;
+    }
+    .delivery-charge {
+      color: var(--danger);
+      font-weight: 700;
+    }
+    .notice {
+      padding: 0.75rem;
+      border-radius: var(--radius);
+      font-size: 0.85rem;
+      margin-top: 1rem;
+    }
+    .notice.info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .notice.success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .orders-section {
+      grid-column: 1 / -1;
+      margin-top: 2rem;
+    }
+    @keyframes pulse-red {
+      0% { transform: scale(0.9); opacity: 0.7; }
+      50% { transform: scale(1.15); opacity: 1; }
+      100% { transform: scale(0.9); opacity: 0.7; }
+    }
+    .rec-indicator {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background-color: #ef4444;
+      border-radius: 50%;
+      margin-right: 6px;
+      animation: pulse-red 1.2s infinite ease-in-out;
+    }
+    .consent-panel {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.58);
+      backdrop-filter: blur(2px);
+      padding: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .consent-dialog {
+      background: #fffbeb;
+      border: 2px solid #f59e0b;
+      border-radius: 12px;
+      max-width: 560px;
+      width: 100%;
+      padding: 1.5rem;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.28);
+      color: #78350f;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    .consent-dialog-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #92400e;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .consent-actions {
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    #recordingError {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+      border-radius: 6px;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.85rem;
+      margin: 0;
+    }
+    #recordingError:empty {
+      display: none;
+    }
+    .session-banner.sticky-bar {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+    }
+    .rec-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .rec-btn {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .rec-btn:hover { background: #f1f5f9; }
+    .rec-btn:disabled { opacity: 0.65; cursor: wait; }
+    .rec-btn.btn-active {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #dc2626;
+    }
+    @media (max-width: 768px) {
+      main { grid-template-columns: 1fr; margin: 1rem auto; }
+      header { padding: 0.75rem 1rem; flex-wrap: wrap; gap: 0.5rem; }
+      .build-switch-bar { padding: 0.5rem 1rem; flex-wrap: wrap; gap: 0.5rem; }
+      .session-banner { padding: 0.5rem 1rem; flex-wrap: wrap; gap: 0.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🛒 ShopFlow</span>
+      <span class="badge-staging">Staging Environment</span>
+    </div>
+    <div style="font-size: 0.9rem;">
+      Synthetic Retail Customer: <b>sarah.tester@synthetic.internal</b>
+    </div>
+  </header>
+
+  <div class="build-switch-bar">
+    <div>
+      Current Target Build: <b id="buildLabel">v1.0.0</b> (Demonstration Control)
+    </div>
+    <label>
+      Switch Staging Build:
+      <select id="buildSelect" onchange="switchBuild(this.value)">
+        <option value="v1.0.0">v1.0.0 (Buggy Delivery Fee: charges fee > INR 1,000)</option>
+        <option value="v2.0.0">v2.0.0 (Corrected: Free delivery strictly > INR 1,000)</option>
+      </select>
+    </label>
+  </div>
+
+  <!-- AcceptIQ Consent & Execution Session Modal & Sticky Banner -->
+  <div id="consentBanner" class="consent-panel" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="consentDialogTitle">
+    <div class="consent-dialog">
+      <div class="consent-dialog-title" id="consentDialogTitle">
+        <span>🛡️ AcceptIQ Testing Session Connected</span>
+      </div>
+      <div style="font-size:0.85rem;">
+        Session: <b id="sessionTag">Connecting…</b>
+      </div>
+      <div style="font-size:0.85rem; line-height:1.45;">
+        To verify acceptance criteria against this build, browser DOM mutation recording (rrweb with masked inputs) and interaction telemetry must be streamed with your explicit consent.
+      </div>
+      <div id="consentStatusText" style="font-size:0.8rem; font-weight:600; color:#92400e;">
+        Exchanging single-use launch token with AcceptIQ…
+      </div>
+      <p id="recordingError" role="alert"></p>
+      <div class="consent-actions">
+        <button class="rec-btn btn-active" id="grantConsentBtn" onclick="grantConsent()">✓ Grant Recording Consent</button>
+        <button class="rec-btn" id="rejectConsentBtn" onclick="denyConsent()">✕ Deny Recording</button>
+        <a class="rec-btn" id="consentReturnLink" href="#" style="text-decoration:none; color:#1e293b;">↩ Return to AcceptIQ</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="activeRecordBanner" class="session-banner sticky-bar" style="display:none; background:#ecfdf5; color:#065f46; border-bottom:2px solid #10b981;">
+    <div style="display:flex; align-items:center; gap:0.5rem;">
+      <span class="rec-indicator" id="recDot"></span>
+      <span id="recStatusText"><b>LIVE TESTER RECORDING ACTIVE</b></span>
+      <span style="font-size:0.75rem; color:#047857; margin-left:0.5rem;">
+        Session: <b id="activeSessionDisplay"></b> · DOM Events: <b id="recEventCount">0</b>
+      </span>
+    </div>
+    <div class="rec-controls">
+      <button class="rec-btn" id="pauseResumeBtn" onclick="togglePauseRecording()">⏸ Pause</button>
+      <button class="rec-btn" onclick="flushEventsNow()">💾 Flush Evidence</button>
+      <button class="rec-btn" onclick="stopRecording()">Stop &amp; Save</button>
+      <button class="rec-btn" onclick="denyConsent()">Withdraw Consent</button>
+      <a class="rec-btn" id="returnLink" href="#" onclick="return returnToAcceptIQ(event)" style="text-decoration:none; color:#1e293b;">↩ Return to Tester Workspace</a>
+    </div>
+  </div>
+
+  <div id="consentDeniedBanner" class="session-banner sticky-bar" style="display:none; background:#fef2f2; color:#991b1b; border-bottom:2px solid #ef4444;">
+    <div style="display:flex; align-items:center; gap:0.5rem;">
+      <span><b>Recording Consent Declined</b> · Session: <b id="deniedSessionDisplay"></b> · DOM recording and telemetry are disabled.</span>
+    </div>
+    <div class="rec-controls">
+      <button class="rec-btn btn-active" onclick="reopenConsentPrompt()">✓ Enable Recording Consent</button>
+      <a class="rec-btn" id="deniedReturnLink" href="#" style="text-decoration:none; color:#1e293b;">↩ Return to Tester Workspace</a>
+    </div>
+  </div>
+
+  <main>
+    <section>
+      <h2>Product Catalog (Section 3.1)</h2>
+      <div class="catalog-grid" id="catalog">Loading catalog…</div>
+
+      <div class="orders-section card" id="ordersSection">
+        <h3>Order History & Cancellations (Section 6)</h3>
+        <div id="ordersList"><p style="color:var(--muted);">No orders placed yet in this session.</p></div>
+      </div>
+    </section>
+
+    <aside class="cart-summary card">
+      <h2>Shopping Cart</h2>
+      <div id="cartItems"><p style="color:var(--muted);">Your cart is empty. Add products from the catalog.</p></div>
+
+      <div class="coupon-box">
+        <input type="text" id="couponCode" placeholder="Promo code (SAVE10)" onchange="void emitBrowserTelemetry('promotion.field_edited', {action: 'change', target: 'promotion-field'})">
+        <button class="btn btn-secondary" style="width:auto;" onclick="applyCoupon()">Apply</button>
+      </div>
+      <div id="couponNotice"></div>
+
+      <div id="calcBreakdown" style="display:none;">
+        <div class="calc-row"><span>Items Subtotal:</span><span id="subtotalVal">0</span></div>
+        <div class="calc-row" id="discountRow" style="display:none; color:var(--success);"><span>Discount:</span><span id="discountVal">0</span></div>
+        <div class="calc-row"><span>Delivery Fee (AC-05):</span><span id="deliveryVal">0</span></div>
+        <div class="calc-row calc-total"><span>Total Payable:</span><span id="totalVal">0</span></div>
+        <label style="display:block; margin-top:0.75rem; font-size:0.8rem; color:var(--muted);">
+          Simulated Payment Method:
+          <select id="paymentToken" style="width:100%; margin-top:0.25rem; padding:0.4rem; border:1px solid var(--border); border-radius:var(--radius); background:#fff;">
+            <option value="SYNTHETIC_CARD_SUCCESS">Synthetic Card •••• 4242 (Approve)</option>
+            <option value="SYNTHETIC_CARD_DECLINED">Synthetic Test Card (Simulate Decline)</option>
+          </select>
+        </label>
+        <button class="btn" id="checkoutBtn" style="margin-top:0.75rem;" onclick="checkout()">Proceed to Checkout</button>
+      </div>
+      <div id="orderNotice"></div>
+
+      <div class="notice info">
+        <b>Acceptance Rule AC-05:</b> Free delivery applies strictly when subtotal &gt; INR 1,000. Try adding the INR 1,200 keyboard and observe whether build v1.0.0 incorrectly charges INR 80!
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get("acceptiq_session") || params.get("session_id") || "";
+    const launchToken = params.get("token") || "";
+    const assignmentId = params.get("assignment_id") || "";
+    let acceptiqApiUrl = params.get("acceptiq_api_url") || params.get("acceptiq_api") || "http://127.0.0.1:8001";
+    const explicitApiUrl = Boolean(params.get("acceptiq_api_url") || params.get("acceptiq_api"));
+
+    let currentBuild = "v1.0.0";
+    let cart = [];
+    let appliedCoupon = "";
+
+    let browserToken = "";
+    let consentGiven = false;
+    let isRecordingActive = false;
+    let recordedEvents = [];
+    let eventCounter = 0;
+    let sessionExchangePromise = null;
+    let sessionExchangeError = "";
+
+    function stripLaunchTokenFromUrl() {
+      const currentParams = new URLSearchParams(window.location.search);
+      if (currentParams.has("token")) {
+        const safeUrl = new URL(window.location.href);
+        safeUrl.searchParams.delete("token");
+        history.replaceState(null, "", safeUrl);
+      }
+    }
+
+    function safeSessionGet(key) {
+      try { return sessionStorage.getItem(key); } catch (_) { return null; }
+    }
+
+    function safeSessionSet(key, val) {
+      try { sessionStorage.setItem(key, val); } catch (_) {}
+    }
+
+    function showConsentDialogConnecting() {
+      if (!sessionId) return;
+      document.getElementById("sessionTag").textContent = sessionId.slice(0, 8) + "… (" + sessionId + ")";
+      document.getElementById("activeSessionDisplay").textContent = sessionId.slice(0, 8) + "…";
+      document.getElementById("deniedSessionDisplay").textContent = sessionId.slice(0, 8) + "…";
+      const workspaceUrl = assignmentId
+        ? `${acceptiqApiUrl}/app/tester-workspace/${assignmentId}`
+        : `${acceptiqApiUrl}/app/tester-workspace`;
+      document.getElementById("returnLink").href = workspaceUrl;
+      document.getElementById("consentReturnLink").href = workspaceUrl;
+      document.getElementById("deniedReturnLink").href = workspaceUrl;
+      document.getElementById("consentBanner").style.display = "flex";
+    }
+
+    async function init() {
+      if (sessionId) {
+        showConsentDialogConnecting();
+      }
+      const buildPromise = fetch("/api/build")
+        .then(r => r.json())
+        .then(buildRes => {
+          currentBuild = buildRes.current_build;
+          if (!explicitApiUrl && buildRes.acceptiq_api_url) {
+            acceptiqApiUrl = buildRes.acceptiq_api_url;
+            if (typeof recorder !== "undefined") recorder.apiUrl = acceptiqApiUrl;
+          }
+          document.getElementById("buildLabel").textContent = currentBuild;
+          document.getElementById("buildSelect").value = currentBuild;
+          return buildRes;
+        })
+        .catch(err => {
+          console.warn("[ShopFlow] Failed to load build configuration:", err);
+          return null;
+        });
+
+      loadCatalog();
+
+      if (sessionId) {
+        sessionExchangePromise = setupAcceptIQSession(buildPromise);
+      }
+    }
+
+    async function setupAcceptIQSession(buildPromise) {
+      showConsentDialogConnecting();
+      const statusEl = document.getElementById("consentStatusText");
+      const errorEl = document.getElementById("recordingError");
+      sessionExchangeError = "";
+
+      if (!explicitApiUrl && buildPromise) {
+        await buildPromise;
+      }
+
+      const cachedFirst = safeSessionGet("acceptiq_bt_" + sessionId);
+      if (cachedFirst) {
+        browserToken = cachedFirst;
+      }
+
+      // Exchange single-use launch token if present and not already cached in this tab
+      if (launchToken && !browserToken) {
+        statusEl.textContent = "Exchanging single-use launch token with AcceptIQ…";
+        try {
+          const exRes = await fetch(`${acceptiqApiUrl}/api/v1/sessions/${sessionId}/exchange-launch-token`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: launchToken })
+          });
+          if (exRes.ok) {
+            const data = await exRes.json();
+            browserToken = data.browser_token || "";
+            if (sessionId && browserToken) {
+              safeSessionSet("acceptiq_bt_" + sessionId, browserToken);
+            }
+            stripLaunchTokenFromUrl();
+            console.log("[ShopFlow] Launch token exchanged successfully for session", sessionId);
+          } else {
+            const errBody = await exRes.json().catch(() => ({}));
+            sessionExchangeError = errBody.message || errBody.detail || `Launch token exchange failed (HTTP ${exRes.status}).`;
+            stripLaunchTokenFromUrl();
+            console.warn("[ShopFlow] Launch token exchange returned status", exRes.status, sessionExchangeError);
+          }
+        } catch (err) {
+          sessionExchangeError = "Could not connect to AcceptIQ to exchange launch token (" + err.message + ").";
+          console.warn("[ShopFlow] Failed to exchange launch token:", err);
+        }
+      } else if (launchToken && browserToken) {
+        stripLaunchTokenFromUrl();
+      }
+
+      if (browserToken) {
+        errorEl.textContent = "";
+        statusEl.textContent = "Session authenticated. Grant recording consent to begin UAT capture.";
+        statusEl.style.color = "#065f46";
+      } else {
+        statusEl.textContent = "Session credential unavailable. Relaunch staging from AcceptIQ to obtain a fresh launch token.";
+        statusEl.style.color = "#991b1b";
+        errorEl.textContent = sessionExchangeError || "Missing browser recording credential. Return to AcceptIQ and click Launch Staging App.";
+      }
+    }
+
+    const recorder = new AcceptIQRecorder({
+      sessionId, apiUrl: acceptiqApiUrl, token: () => browserToken,
+      onState: ({ state, message, total }) => {
+        isRecordingActive = state === "recording";
+        consentGiven = recorder.consent;
+        document.getElementById("recEventCount").textContent = String(total);
+        document.getElementById("recStatusText").textContent = message;
+        document.getElementById("recDot").style.display = isRecordingActive ? "inline-block" : "none";
+        const pause = document.getElementById("pauseResumeBtn");
+        pause.textContent = state === "paused" ? "Resume" : "Pause";
+        pause.disabled = !["paused", "recording"].includes(state);
+      }
+    });
+
+    async function grantConsent() {
+      const button = document.getElementById("grantConsentBtn");
+      const statusEl = document.getElementById("consentStatusText");
+      const errorEl = document.getElementById("recordingError");
+      button.disabled = true;
+      errorEl.textContent = "";
+      try {
+        if (sessionExchangePromise) {
+          statusEl.textContent = "Finalizing AcceptIQ session handshake…";
+          await sessionExchangePromise;
+        }
+        stripLaunchTokenFromUrl();
+        await recorder.grant();
+        errorEl.textContent = "";
+        document.getElementById("consentBanner").style.display = "none";
+        document.getElementById("consentDeniedBanner").style.display = "none";
+        document.getElementById("activeRecordBanner").style.display = "flex";
+      } catch (error) {
+        errorEl.textContent = error.message || "Unable to start recording session.";
+      } finally { button.disabled = false; }
+    }
+
+    async function denyConsent() {
+      try {
+        if (sessionExchangePromise) {
+          await sessionExchangePromise.catch(() => {});
+        }
+        stripLaunchTokenFromUrl();
+        if (browserToken) {
+          await recorder.withdraw();
+        }
+        document.getElementById("consentBanner").style.display = "none";
+        document.getElementById("activeRecordBanner").style.display = "none";
+        document.getElementById("consentDeniedBanner").style.display = "flex";
+      } catch (error) { document.getElementById("recordingError").textContent = error.message; }
+    }
+
+    function reopenConsentPrompt() {
+      document.getElementById("consentDeniedBanner").style.display = "none";
+      document.getElementById("consentBanner").style.display = "flex";
+    }
+
+    async function returnToAcceptIQ(event) {
+      if (isRecordingActive || (recorder.consent && recorder.buffer.length > 0)) {
+        event.preventDefault();
+        const targetHref = document.getElementById("returnLink").href;
+        try {
+          await stopRecording();
+        } catch (_) {}
+        window.location.href = targetHref;
+        return false;
+      }
+      return true;
+    }
+
+    function togglePauseRecording() {
+      if (recorder.state === "recording") recorder.pause();
+      else recorder.resume();
+    }
+
+    async function flushEventsNow() {
+      try { await recorder.flush(); }
+      catch (error) { document.getElementById("recStatusText").textContent = error.message + " Evidence retained; retry Flush Evidence."; }
+    }
+
+    async function stopRecording() {
+      try { await recorder.stop(); }
+      catch (error) { document.getElementById("recStatusText").textContent = error.message + " Evidence retained; retry Stop & Save."; }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden" && isRecordingActive && recorder.buffer.length > 0) {
+        void recorder.flush({ keepalive: true }).catch(() => {});
+      }
+    });
+    window.addEventListener("pagehide", () => {
+      if (isRecordingActive && recorder.buffer.length > 0) {
+        void recorder.flush({ keepalive: true }).catch(() => {});
+      }
+    });
+
+    async function emitBrowserTelemetry(eventType, payload) {
+      if (!sessionId || !consentGiven || !isRecordingActive) return;
+      try {
+        const headers = { "Content-Type": "application/json" };
+        if (browserToken) headers["Authorization"] = `Bearer ${browserToken}`;
+        const response = await fetch(`${acceptiqApiUrl}/api/v1/sessions/${sessionId}/browser-events`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            events: [{
+              event_type: eventType,
+              payload: payload
+            }]
+          })
+        });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+      } catch (e) {
+        document.getElementById("recordingError").textContent = "Browser interaction could not be saved: " + e.message;
+      }
+    }
+
+    async function switchBuild(val) {
+      let adminKey = localStorage.getItem("shopflow_admin_key");
+      if (!adminKey) {
+        adminKey = prompt("Demonstration Administrator Authorization required to switch build.\nEnter Admin Key / Secret:");
+        if (adminKey) {
+          localStorage.setItem("shopflow_admin_key", adminKey);
+        }
+      }
+      const headers = adminKey ? { "X-Admin-Key": adminKey } : {};
+      const res = await fetch(`/api/build?build_id=${val}`, { method: "POST", headers });
+      if (!res.ok) {
+        localStorage.removeItem("shopflow_admin_key");
+        alert("Unauthorized: Build switching rejected. Authorized demonstration administrator credentials required.");
+        document.getElementById("buildSelect").value = currentBuild;
+        return;
+      }
+      const data = await res.json();
+      currentBuild = data.current_build;
+      document.getElementById("buildLabel").textContent = currentBuild;
+      recalculateCart();
+    }
+
+    async function loadCatalog() {
+      const prods = await fetch("/api/catalog").then(r => r.json());
+      const container = document.getElementById("catalog");
+      container.innerHTML = prods.map(p => `
+        <div class="card">
+          <h3>${p.name}</h3>
+          <div class="price">${p.price_display}</div>
+          <button class="btn" ${!p.in_stock ? "disabled" : ""} onclick="addToCart('${p.id}')">
+            ${p.in_stock ? "Add to Cart" : "Out of Stock"}
+          </button>
+        </div>
+      `).join("");
+    }
+
+    function addToCart(productId) {
+      const existing = cart.find(c => c.product_id === productId);
+      if (existing) {
+        existing.quantity += 1;
+      } else {
+        cart.push({ product_id: productId, quantity: 1 });
+      }
+      renderCart();
+      void emitBrowserTelemetry('cart.item_added', {action: 'click', target: 'add-to-cart'});
+      recalculateCart();
+    }
+
+    function changeQty(productId, delta) {
+      const item = cart.find(c => c.product_id === productId);
+      if (!item) return;
+      item.quantity += delta;
+      if (item.quantity <= 0) {
+        cart = cart.filter(c => c.product_id !== productId);
+      }
+      renderCart();
+      void emitBrowserTelemetry('cart.quantity_updated', {
+        action: 'click',
+        target: delta > 0 ? 'cart-qty-increase' : 'cart-qty-decrease',
+        product_id: productId,
+        delta: delta
+      });
+      recalculateCart();
+    }
+
+    function renderCart() {
+      const container = document.getElementById("cartItems");
+      if (cart.length === 0) {
+        container.innerHTML = '<p style="color:var(--muted);">Your cart is empty.</p>';
+        document.getElementById("calcBreakdown").style.display = "none";
+        return;
+      }
+      container.innerHTML = cart.map(item => `
+        <div class="cart-row">
+          <span>${item.product_id}</span>
+          <div class="qty-controls">
+            <button class="qty-btn" onclick="changeQty('${item.product_id}', -1)">-</button>
+            <b>${item.quantity}</b>
+            <button class="qty-btn" onclick="changeQty('${item.product_id}', 1)">+</button>
+          </div>
+        </div>
+      `).join("");
+      document.getElementById("calcBreakdown").style.display = "block";
+    }
+
+    async function recalculateCart() {
+      if (cart.length === 0) return;
+      const res = await fetch("/api/cart/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart,
+          coupon_code: appliedCoupon,
+          session_id: sessionId,
+          build_id: currentBuild,
+          acceptiq_api_url: acceptiqApiUrl
+        })
+      }).then(r => r.json());
+
+      document.getElementById("subtotalVal").textContent = res.subtotal_display;
+      if (res.discount_minor > 0) {
+        document.getElementById("discountRow").style.display = "flex";
+        document.getElementById("discountVal").textContent = "- INR " + (res.discount_minor / 100).toFixed(2);
+      } else {
+        document.getElementById("discountRow").style.display = "none";
+      }
+
+      const delEl = document.getElementById("deliveryVal");
+      delEl.textContent = res.delivery_display;
+      delEl.className = res.delivery_fee_minor === 0 ? "delivery-free" : "delivery-charge";
+
+      document.getElementById("totalVal").textContent = res.total_display;
+    }
+
+    function applyCoupon() {
+      appliedCoupon = document.getElementById("couponCode").value.trim();
+      void emitBrowserTelemetry('promotion.applied', {action: 'click', target: 'apply-coupon', has_code: Boolean(appliedCoupon)});
+      recalculateCart();
+      const notice = document.getElementById("couponNotice");
+      if (appliedCoupon.toUpperCase() === "SAVE10") {
+        notice.innerHTML = '<div class="notice success">Coupon SAVE10 applied! (10% discount)</div>';
+      } else if (appliedCoupon) {
+        notice.innerHTML = '<div class="notice" style="background:#fee2e2;color:#991b1b;">Invalid coupon code rejected.</div>';
+      }
+    }
+
+    async function checkout() {
+      const paymentToken = document.getElementById("paymentToken")?.value || "SYNTHETIC_CARD_SUCCESS";
+      const notice = document.getElementById("orderNotice");
+      const resp = await fetch("/api/orders/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart,
+          coupon_code: appliedCoupon,
+          customer_email: "sarah.tester@synthetic.internal",
+          shipping_address: "123 Staging Lane, Tech Park",
+          payment_token: paymentToken,
+          session_id: sessionId,
+          build_id: currentBuild,
+          acceptiq_api_url: acceptiqApiUrl
+        })
+      });
+      const res = await resp.json();
+      if (!resp.ok) {
+        const msg = res.detail || "Payment could not be completed.";
+        if (notice) notice.innerHTML = `<div class="notice" style="background:#fee2e2;color:#991b1b;">Payment Declined: ${msg}</div>`;
+        alert(`Payment Declined: ${msg}`);
+        return;
+      }
+
+      const delDisp = res.delivery_fee_minor === 0 ? "FREE" : `INR ${res.delivery_fee_minor / 100}`;
+      if (notice) notice.innerHTML = `<div class="notice success"><b>Order ${res.order_id} confirmed!</b> Total: ${res.total_display} (Delivery: ${delDisp})</div>`;
+      alert(`Order ${res.order_id} confirmed!\nTotal: ${res.total_display}\nDelivery: INR ${res.delivery_fee_minor / 100}`);
+      cart = [];
+      appliedCoupon = "";
+      renderCart();
+      loadOrders();
+      if (isRecordingActive) {
+        flushEventsNow();
+      }
+    }
+
+    async function loadOrders() {
+      const orders = await fetch(`/api/orders?customer_email=sarah.tester@synthetic.internal&session_id=${sessionId}`).then(r => r.json());
+      const container = document.getElementById("ordersList");
+      if (orders.length === 0) {
+        container.innerHTML = '<p style="color:var(--muted);">No orders placed yet in this session.</p>';
+        return;
+      }
+      container.innerHTML = orders.map(o => `
+        <div style="border-bottom: 1px solid var(--border); padding: 0.75rem 0; display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <b>${o.order_id}</b> · ${o.total_display}
+            <span class="badge" style="background:${o.status === 'cancelled' ? '#fee2e2' : '#dcfce7'}; margin-left:0.5rem; font-size:0.75rem; padding:0.2rem 0.5rem; border-radius:4px;">
+              ${o.status.toUpperCase()}
+            </span>
+          </div>
+          <div>
+            ${o.status !== 'cancelled' ? `<button class="btn btn-secondary" style="width:auto; font-size:0.8rem; padding:0.3rem 0.6rem;" onclick="cancelOrder('${o.order_id}')">Cancel Order & Refund</button>` : '<small style="color:var(--muted);">Refund completed</small>'}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function cancelOrder(orderId) {
+      if (!confirm(`Cancel order ${orderId}? This will generate a synthetic refund record.`)) return;
+      await fetch(`/api/orders/${orderId}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: sessionId, build_id: currentBuild, acceptiq_api_url: acceptiqApiUrl })
+      });
+      loadOrders();
+      if (isRecordingActive) {
+        flushEventsNow();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

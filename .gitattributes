@@ -1,0 +1,6 @@
+# Prevent binary corruption & textconv errors across Windows/Linux
+*.png binary
+*.docx binary
+*.pdf binary
+*.crt text eol=lf
+*.sh text eol=lf

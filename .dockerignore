@@ -1,0 +1,26 @@
+# Production Docker build exclusions (FINAL-003)
+.git
+.venv
+.research
+.local
+.env
+.env.*
+.agents
+.gemini
+.pytest_cache
+__pycache__
+node_modules
+dist
+build
+playwright-report
+test-results
+scripts
+complete test
+demo-app
+deploy
+docs
+fixtures
+*.db
+*.sqlite
+*.zip
+*.log

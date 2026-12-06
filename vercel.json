@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["syd1"],
+  "buildCommand": "npm ci && npm install --no-save @rolldown/binding-linux-x64-gnu@1.2.16 @swc/core-linux-x64-gnu@1.15.47 @tailwindcss/oxide-linux-x64-gnu@4.3.3 lightningcss-linux-x64-gnu@1.33.0 && cd frontend && npm run build",
+  "outputDirectory": "backend/app/frontend",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 300,
+      "includeFiles": "certs/**",
+      "excludeFiles": "{docs,demo-app,fixtures,packages,scripts,backend/tests,frontend/src}/**"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/v1/internal/cron/outbox",
+      "schedule": "0 2 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.py"
+    },
+    {
+      "source": "/((?!assets/|favicon\\.svg).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

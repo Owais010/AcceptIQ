@@ -1,0 +1,123 @@
+# ==============================================================================
+# AcceptIQ — Git Ignore Rules
+# Excludes all real secrets, databases, local runtime state, dependencies,
+# build artifacts, test traces, and temporary files.
+# ==============================================================================
+
+# Environment & Secret Files (templates explicitly allowlisted below)
+.env
+.env.*
+*.env
+**/.env
+**/.env.*
+**/*.env
+*.local
+*.local.env
+!.env.example
+!.env.production.example
+!demo-app/.env.example
+
+# Private Keys, Keystores & Credential Material (note: certs/*.crt are public root CAs)
+*.pem
+*.key
+*.pfx
+*.p12
+*.pkcs12
+*.secret
+*.secrets
+secrets/
+private/
+credentials/
+
+# Local Databases & Runtime Storage
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+.local/
+storage/
+STORAGE_ROOT/
+demo-app/data/
+backend/app/data/
+*.jsonl
+
+# Python Virtual Environments, Bytecode & Caches
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+.pytest_cache/
+**/.pytest_cache/
+.ruff_cache/
+**/.ruff_cache/
+.mypy_cache/
+**/.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+**/*.egg-info/
+dist/
+build/
+*.egg
+
+# Node.js, Frontend Build Output & Generated Bundles
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+bun-debug.log*
+.npm/
+.pnpm-store/
+frontend/dist/
+frontend/dist-ssr/
+frontend/openapi.json
+frontend/playwright/.auth/
+frontend/blob-report/
+backend/app/frontend/
+.vite-temp/
+
+# Test Outputs, Playwright Traces & Logs
+playwright-report/
+**/playwright-report/
+test-results/
+**/test-results/
+blob-report/
+junit.xml
+playwright-results.json
+*.log
+**/*.log
+reports/
+scratch/
+.research/
+
+# Archives & Exports
+*.zip
+*.tar.gz
+*.tgz
+*.rar
+test_report.pdf
+
+# Platform, Hosting & IDE Metadata
+.vercel/
+**/.vercel/
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+*.swp
+*.swo
+*~
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.agent/
+.agents/
+.gemini/
+quarantine/

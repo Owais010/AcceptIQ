@@ -1,0 +1,171 @@
+name: acceptiq-prod-supabase
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN (public HTTPS hostname) must be set in production}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL must be set for TLS certificates}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: "0.25"
+
+  migration:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: ${MIGRATION_DATABASE_URL:?MIGRATION_DATABASE_URL (direct Postgres connection) must be set}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?MIGRATION_DATABASE_URL must be set}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set in production}
+      FRONTEND_HOST: ${FRONTEND_HOST:?FRONTEND_HOST (must start with https://) must be set in production}
+      PROJECT_NAME: "AcceptIQ"
+      FASTAPI_ENV: production
+      ENVIRONMENT: production
+      ENV_FILE: ""
+      FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER must be set}
+      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD must be set}
+      EMAILS_FROM_EMAIL: ${EMAILS_FROM_EMAIL:?EMAILS_FROM_EMAIL must be set}
+      DATABASE_SSL_REQUIRE: "true"
+      STORAGE_ROOT: /app/.local/storage
+    volumes:
+      - acceptiq_storage:/app/.local/storage
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: always
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: ${RUNTIME_DATABASE_URL:?RUNTIME_DATABASE_URL must be set (Supabase Session Pooler or direct IPv6)}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set in production}
+      FRONTEND_HOST: ${FRONTEND_HOST:?FRONTEND_HOST (must start with https://) must be set in production}
+      PROJECT_NAME: "AcceptIQ"
+      FASTAPI_ENV: production
+      ENVIRONMENT: production
+      ENV_FILE: ""
+      FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER must be set}
+      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD must be set}
+      SUPABASE_URL: ${SUPABASE_URL:?SUPABASE_URL must be set}
+      SUPABASE_ANON_KEY: ${SUPABASE_ANON_KEY:?SUPABASE_ANON_KEY must be set}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY must be set}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      CLOUDFLARE_AI_MODEL: ${CLOUDFLARE_AI_MODEL:-@cf/google/gemma-4-26b-a4b-it}
+      AI_GLOBAL_DAILY_NEURONS_LIMIT: ${AI_GLOBAL_DAILY_NEURONS_LIMIT:-10000}
+      AI_ORG_DAILY_REQUESTS_LIMIT: ${AI_ORG_DAILY_REQUESTS_LIMIT:-50}
+      AI_ORG_DAILY_NEURONS_LIMIT: ${AI_ORG_DAILY_NEURONS_LIMIT:-2500}
+      DATABASE_POOL_SIZE: 10
+      DATABASE_MAX_OVERFLOW: 5
+      DATABASE_POOL_TIMEOUT: 30
+      DATABASE_POOL_RECYCLE: 1800
+      DATABASE_SSL_REQUIRE: "true"
+      STORAGE_ROOT: /app/.local/storage
+      SMTP_HOST: ${SMTP_HOST:?SMTP_HOST must be set in production}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_TLS: ${SMTP_TLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_USER: ${SMTP_USER:?SMTP_USER must be set in production}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?SMTP_PASSWORD must be set in production}
+      ALLOW_EXTERNAL_EMAIL: ${ALLOW_EXTERNAL_EMAIL:-true}
+      EMAILS_FROM_EMAIL: ${EMAILS_FROM_EMAIL:?EMAILS_FROM_EMAIL must be set}
+      EMAILS_FROM_NAME: ${EMAILS_FROM_NAME:-AcceptIQ Notifications}
+    volumes:
+      - acceptiq_storage:/app/.local/storage
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/ready').read()\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    expose:
+      - "8000"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: always
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+      backend:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${RUNTIME_DATABASE_URL:?RUNTIME_DATABASE_URL must be set}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set in production}
+      FRONTEND_HOST: ${FRONTEND_HOST:?FRONTEND_HOST must be set}
+      PROJECT_NAME: "AcceptIQ"
+      FASTAPI_ENV: production
+      ENVIRONMENT: production
+      ENV_FILE: ""
+      FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER must be set}
+      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD must be set}
+      SUPABASE_URL: ${SUPABASE_URL:?SUPABASE_URL must be set}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY must be set}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      CLOUDFLARE_AI_MODEL: ${CLOUDFLARE_AI_MODEL:-@cf/google/gemma-4-26b-a4b-it}
+      AI_GLOBAL_DAILY_NEURONS_LIMIT: ${AI_GLOBAL_DAILY_NEURONS_LIMIT:-10000}
+      AI_ORG_DAILY_REQUESTS_LIMIT: ${AI_ORG_DAILY_REQUESTS_LIMIT:-50}
+      AI_ORG_DAILY_NEURONS_LIMIT: ${AI_ORG_DAILY_NEURONS_LIMIT:-2500}
+      SMTP_HOST: ${SMTP_HOST:?SMTP_HOST must be set in production}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_TLS: ${SMTP_TLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      SMTP_USER: ${SMTP_USER:?SMTP_USER must be set in production}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?SMTP_PASSWORD must be set in production}
+      ALLOW_EXTERNAL_EMAIL: ${ALLOW_EXTERNAL_EMAIL:-true}
+      EMAILS_FROM_EMAIL: ${EMAILS_FROM_EMAIL:?EMAILS_FROM_EMAIL must be set}
+      EMAILS_FROM_NAME: ${EMAILS_FROM_NAME:-AcceptIQ Notifications}
+      DATABASE_POOL_SIZE: 5
+      DATABASE_MAX_OVERFLOW: 2
+      DATABASE_SSL_REQUIRE: "true"
+      STORAGE_ROOT: /app/.local/storage
+    volumes:
+      - acceptiq_storage:/app/.local/storage
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"from sqlalchemy import text; from app.core.db import engine; engine.connect().execute(text('SELECT 1'))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+
+volumes:
+  acceptiq_storage:
+  caddy_data:
+  caddy_config:

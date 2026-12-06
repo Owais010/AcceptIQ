@@ -1,0 +1,131 @@
+name: acceptiq-prod
+
+services:
+  db:
+    image: postgres:18.1
+    restart: always
+    environment:
+      POSTGRES_USER: acceptiq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}
+      POSTGRES_DB: acceptiq
+    volumes:
+      - acceptiq_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acceptiq -d acceptiq"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migration:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://acceptiq:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}@db:5432/acceptiq
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set in production}
+      FRONTEND_HOST: ${FRONTEND_HOST:?FRONTEND_HOST (must start with https://) must be set in production}
+      PROJECT_NAME: "AcceptIQ"
+      FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER must be set in production}
+      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD must be set in production}
+      ENVIRONMENT: production
+      STORAGE_ROOT: /app/.local/storage
+    volumes:
+      - acceptiq_storage:/app/.local/storage
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+      migration:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://acceptiq:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}@db:5432/acceptiq
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set in production}
+      FRONTEND_HOST: ${FRONTEND_HOST:?FRONTEND_HOST (must start with https://) must be set in production}
+      PROJECT_NAME: "AcceptIQ"
+      FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER must be set in production}
+      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD must be set in production}
+      ENVIRONMENT: production
+      STORAGE_ROOT: /app/.local/storage
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAILS_FROM_EMAIL: ${EMAILS_FROM_EMAIL:-no-reply@acceptiq.internal}
+      EMAILS_FROM_NAME: "AcceptIQ Notifications"
+    volumes:
+      - acceptiq_storage:/app/.local/storage
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health/live').read()\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    ports:
+      - "8000:8000"
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: always
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://acceptiq:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}@db:5432/acceptiq
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set in production}
+      FRONTEND_HOST: ${FRONTEND_HOST:?FRONTEND_HOST (must start with https://) must be set in production}
+      PROJECT_NAME: "AcceptIQ"
+      FIRST_SUPERUSER: ${FIRST_SUPERUSER:?FIRST_SUPERUSER must be set in production}
+      FIRST_SUPERUSER_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?FIRST_SUPERUSER_PASSWORD must be set in production}
+      ENVIRONMENT: production
+      STORAGE_ROOT: /app/.local/storage
+    volumes:
+      - acceptiq_storage:/app/.local/storage
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+
+  # Demo / Sandbox Services (Isolated behind the 'demo' compose profile)
+  mailpit:
+    image: axllent/mailpit:v1.27.11
+    restart: always
+    profiles: ["demo"]
+    ports:
+      - "8025:8025"
+
+  shopflow:
+    build:
+      context: ./demo-app
+      dockerfile: Dockerfile
+    restart: always
+    profiles: ["demo"]
+    environment:
+      ACCEPTIQ_API_URL: http://backend:8000
+    ports:
+      - "4173:4173"
+
+volumes:
+  acceptiq_pgdata:
+  acceptiq_storage:

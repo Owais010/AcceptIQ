@@ -1,0 +1,19 @@
+title = "AcceptIQ Portfolio Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist verified synthetic unit/browser test fixture dummy strings only"
+paths = [
+  '''^backend/tests/test_releases\.py$''',
+  '''^backend/tests/test_phase03_tester_workspace\.py$''',
+  '''^backend/tests/test_v122_final_corrections\.py$''',
+  '''^frontend/tests/assurance_modal\.spec\.ts$''',
+]
+regexes = [
+  '''nova_test_signing_secret_12345''',
+  '''other-organization-secret-32-chars''',
+  '''wrong_key_12345''',
+  '''isolated-ui-test-secret-2026''',
+]

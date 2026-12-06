@@ -1,0 +1,44 @@
+# Local environments, virtualenvs & package caches
+.venv/
+**/.venv/
+node_modules/
+**/node_modules/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & local runtime state (must be configured in Vercel Project Env Vars)
+.env
+.env.*
+!.env.example
+!.env.production.example
+.local/
+*.db
+*.sqlite
+*.sqlite3
+*.jsonl
+backend/app/data/
+
+# Historical artifacts, quarantine, screenshots & tests not required at runtime
+.git/
+.vercel/
+.research/
+.agents/
+.agent/
+.gemini/
+complete test/
+quarantine/
+docs/screenshots/
+frontend/docs/
+frontend/playwright-report/
+playwright-report/
+test-results/
+reports/
+scratch/
+*.zip
+test_report.pdf
+backend_pytest_*.txt
+junit.xml
+playwright-results.json
