@@ -1,16 +1,21 @@
 {
-  "name": "fastapi-full-stack-template",
+  "name": "acceptiq",
   "private": true,
   "workspaces": [
     "frontend",
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun run --filter frontend dev",
-    "lint": "bun run --filter frontend lint",
-    "test": "bun run --filter frontend test",
-    "test:ui": "bun run --filter frontend test:ui",
-    "email:dev": "bun run --filter emails dev",
-    "email:export": "bun run --filter emails export"
+    "dev": "npm --workspace frontend run dev",
+    "build": "npm --workspace frontend run build",
+    "lint": "npm --workspace frontend run lint",
+    "test": "npm --workspace frontend run test",
+    "test:ui": "npm --workspace frontend run test:ui",
+    "email:dev": "npm --workspace emails run dev",
+    "email:export": "npm --workspace emails run export"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "js-yaml": "^4.3.2"
   }
 }

@@ -102,9 +102,10 @@ jobs:
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           /tmp/gitleaks detect --source . --redact --verbose
 
-      - name: Audit production npm dependencies
-        working-directory: frontend
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit full and production npm dependencies
+        run: |
+          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
 
       - name: Audit Python dependencies with pip-audit
         run: |

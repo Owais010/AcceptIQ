@@ -8,7 +8,6 @@ test.describe('Configurable Assurance Tiers & Verification Rule Review Modal', (
     const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:8019';
     const stamp = Date.now();
     const adminEmail = `qa-assurance-admin-${stamp}@example.com`;
-    const testerEmail = `qa-assurance-tester-${stamp}@example.com`;
 
     // 1. Signup org admin (also assigns BA/Owner roles for project setup)
     const suAdmin = await request.post(`${baseURL}/api/v1/auth/signup`, {

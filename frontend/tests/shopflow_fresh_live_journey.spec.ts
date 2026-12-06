@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import crypto from 'crypto';
 
 const DEMO_PASSWORD = process.env.DEMO_USER_PASSWORD || process.env.TEST_PASSWORD;
 if (!DEMO_PASSWORD) {

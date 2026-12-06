@@ -4,22 +4,20 @@ The frontend is built with [Vite](https://vitejs.dev/), [React](https://react.de
 
 ## Requirements
 
-- [Bun](https://bun.sh/)
+- [Node.js 22+](https://nodejs.org/) and npm
 
 ## Quick Start
 
 From the project root, install the dependencies and start the frontend development server:
 
 ```bash
-bun install
-bun run dev
+npm ci
+npm run dev
 ```
 
 Then open <http://localhost:5173/> in your browser.
 
-Run `uv run bash scripts/prestart.sh` and `uv run fastapi dev` from the `backend` directory, with PostgreSQL running in Docker Compose. See [../development.md](../development.md) for the complete setup.
-
-To serve the frontend with FastAPI, run `bun run build` from the `frontend` directory and open `http://localhost:8000`.
+To serve the frontend with FastAPI, run `npm run build` from the `frontend` directory and open `http://localhost:8000`.
 
 Check `frontend/package.json` to see the other available commands.
 
@@ -62,7 +60,7 @@ bash ./scripts/generate-client.sh
 - To generate the frontend client, run:
 
 ```bash
-bun run generate-client
+npm run generate-client
 ```
 
 - Commit the changes.

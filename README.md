@@ -52,7 +52,7 @@ AcceptIQ unifies these stages into a governed lifecycle: uploaded BRDs are parse
 | **Authentication & Invitations** | `HttpOnly` cookie sessions with 8h sliding expiry, `X-CSRF-Token` mutation checks, password recovery, single-use project invitations, optional Supabase JWKS/JWT bridge | Locally verified with Mailpit; production registration/invitations/recovery configured via Supabase Auth |
 | **BRD Studio & Versioning** | PDF/DOCX/TXT/MD ingestion with SHA-256 digests, source excerpt provenance, ambiguity detection (`clear` vs `ambiguous`), immutable approved `DocumentVersion` snapshots | Native TXT/MD + `pypdf`/`python-docx` fallbacks verified cleanly; full Docling OCR models are optional/not bundled |
 | **Release & Checklist Governance** | Signed deployment webhooks (`event_id` idempotency), automatic binding to awaiting releases, published `ChecklistVersion` immutability, configurable assurance tiers (`L1`–`L4`) with policy floors & reduction justifications | Automated tests verify webhook replay rejection, draft/published boundaries, and reduction audit trails |
-| **Tester Execution & Evidence** | Single-use launch token exchange, origin-validated cross-origin ingestion, `rrweb` consented masked recording, L4 HMAC-SHA256 outcome evaluation via AST predicate evaluator | Verified end-to-end against standalone [ShopFlow](https://shopflow-uat.vercel.app) staging deployment |
+| **Tester Execution & Evidence** | Single-use launch token exchange, origin-validated cross-origin ingestion, `rrweb` consented masked recording, L4 HMAC-SHA256 outcome evaluation via AST-validated deterministic predicate evaluator | Verified end-to-end against standalone [ShopFlow](https://shopflow-uat.vercel.app) staging deployment |
 | **Defects, Reminders & Outbox** | UAT defect reporting with `uat-origin` tags, durable PostgreSQL job queue (`SKIP LOCKED` + leases), Jira Cloud REST v3 adapter + sandbox adapter, deadline reminders | Sandbox adapter + outbox crash/recovery verified in automated tests; live Jira Cloud requires tenant credentials |
 | **Readiness & Sign-Off** | Deterministic readiness gate blocking unresolved issues, missing/stale evidence, or prior failed checklist versions; immutable owner sign-off; canonical SHA-256 JSON & ReportLab PDF export | Automated negative/race/concurrency tests (`test_phase02_readiness.py`, `test_signoff.py`) pass |
 
@@ -67,7 +67,7 @@ AcceptIQ separates **tester pass/fail attestation** from **independent evidence 
 | **L1** | Human Attestation | Authenticated tester confirms pass/fail with optional notes. Restricted by default on mandatory criteria unless org policy permits. | Establishes an auditable user claim only; provides **no** independent proof that staging behavior occurred. |
 | **L2** | Artifact Evidence | Uploaded screenshots/files with server-computed SHA-256 integrity digests and independent reviewer confirmation (`is_reviewed`). | Proves file integrity after upload and peer review; does **not** authenticate DOM state or server calculations. |
 | **L3** | Recorded Execution | Single-use launch token + explicit user consent + masked `rrweb` session recording + workflow-relevant browser interaction events + explicit tester attestation. | Confirms consented browser interaction sequence and UI state visually; **cannot** prove backend database writes or physical user identity. |
-| **L4** | Authenticated Backend Outcomes | Server-to-server `POST` signed with `HMAC-SHA256` (`t=<ts>,v1=<sig>`), matching `session_id`, `build_id`, `operation_id`, deduplicated `event_id`, evaluated against a safe AST predicate + boundary cases. | Highest technical assurance in AcceptIQ, yet **still depends on trusting the instrumented staging backend and secret hygiene**—cryptographic signatures authenticate origin/payload integrity, not business-logic perfection. |
+| **L4** | Authenticated Backend Outcomes | Server-to-server `POST` signed with `HMAC-SHA256` (`t=<ts>,v1=<sig>`), matching `session_id`, `build_id`, `operation_id`, deduplicated `event_id`, evaluated against an AST-validated deterministic predicate + boundary cases. | Highest technical assurance in AcceptIQ, yet **still depends on trusting the instrumented staging backend and secret hygiene**—cryptographic signatures authenticate origin/payload integrity, not business-logic perfection. |
 
 ---
 
@@ -112,7 +112,7 @@ flowchart LR
 | **Backend** | Python 3.14, FastAPI, SQLModel, SQLAlchemy 2, Alembic, Pydantic v2, HTTPX, `pwdlib` (Argon2 + bcrypt), `pyjwt[crypto]` |
 | **Database & Storage** | PostgreSQL 15+ (Supabase Session Pooler in cloud; Docker PostgreSQL 18 / SQLite for local & isolated CI), Supabase private object buckets / local filesystem storage |
 | **Authentication** | `HttpOnly` session cookies + `X-CSRF-Token`, optional Supabase GoTrue auth integration (ES256 JWKS / HMAC JWT) |
-| **AI & Document Parsing** | Cloudflare Workers AI (`@cf/google/gemma-4-26b-a4b-it`), `pypdf`, `python-docx`, deterministic AST rule evaluator |
+| **AI & Document Parsing** | Cloudflare Workers AI (`@cf/google/gemma-4-26b-a4b-it`), `pypdf`, `python-docx`, AST-validated deterministic predicate rule evaluator |
 | **Evidence Recording** | `rrweb` 2.2.2 + `rrweb-player` (consent-gated DOM capture with `maskAllInputs: true`), custom staging SDK (`packages/evidence-sdk`), HMAC-SHA256 verification |
 | **Cloud & Containers** | Vercel (`syd1` serverless Python + CDN SPA), Vercel (`shopflow-uat` demo), Docker / Docker Compose, Caddy reverse proxy |
 | **Testing & Quality** | `pytest`, Playwright (`@playwright/test`), Biome, `tsc`, Gitleaks, `pip-audit`, `npm audit` |
@@ -316,10 +316,10 @@ AcceptIQ-Portfolio/
 
 | Check | Command | Clean-Room Outcome |
 |---|---|---|
-| **Backend Automated Suite** | `uv run pytest backend/tests -q` | **298 passed, 1 skipped** (`test_phase02_requirements.py` row-lock concurrency test skips on SQLite when `TEST_DATABASE_URL` PostgreSQL is unset) |
+| **Backend Automated Suite** | `uv run pytest backend/tests -q` | **299 passed, 1 skipped** (`test_phase02_requirements.py` row-lock concurrency test skips on SQLite when `TEST_DATABASE_URL` PostgreSQL is unset) |
 | **Frontend TypeScript + Build** | `cd frontend && npm run build` | **Passed** (`tsc -p tsconfig.build.json && vite build`, `0` errors) |
 | **Python Dependency Audit** | `uvx pip-audit -r requirements.txt` | **0 vulnerabilities found** |
-| **Node Runtime Dependency Audit** | `cd frontend && npm audit --omit=dev` | **0 vulnerabilities found** |
+| **Node Dependency Audits** | `npm audit --omit=dev` / `npm audit` | **0 vulnerabilities found** |
 | **Secret Scan** | `gitleaks detect --source . --redact` | **0 leaks** on sanitized repository |
 
 *(Verify exact test counts and skipped reason on every CI run in `.github/workflows/ci.yml`.)*

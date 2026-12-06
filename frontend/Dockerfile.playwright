@@ -2,18 +2,13 @@ FROM mcr.microsoft.com/playwright:v1.64.1-noble
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y unzip \
-    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
 
-RUN curl -fsSL https://bun.sh/install | bash
-ENV PATH="/root/.bun/bin:$PATH"
-
-COPY package.json bun.lock /app/
-
+COPY package.json package-lock.json /app/
 COPY frontend/package.json /app/frontend/
+COPY packages/react-email/package.json /app/packages/react-email/
+
+RUN npm --prefix /app ci
 
 WORKDIR /app/frontend
-
-RUN bun install
-
 COPY ./frontend /app/frontend

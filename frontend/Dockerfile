@@ -1,15 +1,17 @@
-FROM oven/bun:1 AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-COPY package.json bun.lock* ./
+COPY package.json package-lock.json ./
 COPY frontend/package.json ./frontend/
+COPY packages/react-email/package.json ./packages/react-email/
+
+RUN npm ci \
+    && npm install --no-save @rolldown/binding-linux-x64-gnu@1.2.16 @swc/core-linux-x64-gnu@1.15.47 @tailwindcss/oxide-linux-x64-gnu@4.3.3 lightningcss-linux-x64-gnu@1.33.0
 
 WORKDIR /app/frontend
-RUN bun install --frozen-lockfile || bun install
-
 COPY frontend ./
-RUN bun run build
+RUN npm run build
 
 FROM nginx:alpine
 
