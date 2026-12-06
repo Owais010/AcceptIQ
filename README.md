@@ -224,6 +224,8 @@ cd ..
 
 ```powershell
 npm ci
+# On Linux x86_64 if optional native bindings were omitted from a Windows lockfile:
+# npm install --no-save @rolldown/binding-linux-x64-gnu@1.2.16 @swc/core-linux-x64-gnu@1.15.47 @tailwindcss/oxide-linux-x64-gnu@4.3.3 lightningcss-linux-x64-gnu@1.33.0
 cd frontend
 npm run build
 cd ..

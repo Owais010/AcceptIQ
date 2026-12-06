@@ -73,7 +73,9 @@ jobs:
           cache: npm
 
       - name: Install JS dependencies
-        run: npm ci
+        run: |
+          npm ci
+          npm install --no-save @rolldown/binding-linux-x64-gnu@1.2.16 @swc/core-linux-x64-gnu@1.15.47 @tailwindcss/oxide-linux-x64-gnu@4.3.3 lightningcss-linux-x64-gnu@1.33.0
 
       - name: Typecheck and build production bundle
         working-directory: frontend
