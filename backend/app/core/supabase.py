@@ -40,7 +40,7 @@ def verify_supabase_token(token: str) -> Optional[Dict[str, Any]]:
         payload = jwt.decode(
             token,
             signing_key.key,
-            algorithms=["ES256", "HS256"],
+            algorithms=["ES256", "RS256"],
             audience="authenticated",
             issuer=issuer,
             options={"verify_exp": True, "verify_aud": True, "verify_iss": True},
@@ -71,6 +71,10 @@ def get_or_create_supabase_user(
         user = db.exec(select(User).where(User.supabase_uid == supabase_uid)).first()
 
     if not user and email:
+        email_verified_flag = payload.get("email_verified")
+        meta_verified_flag = user_metadata.get("email_verified")
+        if email_verified_flag is False or meta_verified_flag is False:
+            raise ValueError("Verified email is required before linking an existing account")
         user = db.exec(select(User).where(User.email == email)).first()
         if user and not user.supabase_uid:
             user.supabase_uid = supabase_uid
@@ -194,7 +198,7 @@ async def supabase_admin_create_user(
         "email_confirm": email_confirm,
         "user_metadata": {"full_name": full_name} if full_name else {},
     }
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
         resp = await client.post(url, json=body, headers=headers)
         if resp.status_code >= 400:
             error_data = resp.json()
@@ -227,7 +231,7 @@ async def supabase_signup_api(
         },
     }
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
         resp = await client.post(url, json=body, headers=headers, params={"redirect_to": redirect_url})
         if resp.status_code >= 400:
             error_data = resp.json()
@@ -253,7 +257,7 @@ async def supabase_login_api(email: str, password: str) -> Dict[str, Any]:
     }
     body = {"email": email.lower().strip(), "password": password}
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
         resp = await client.post(url, json=body, headers=headers)
         if resp.status_code >= 400:
             error_data = resp.json()
@@ -280,7 +284,7 @@ async def supabase_recover_api(email: str) -> Dict[str, Any]:
     redirect_url = f"{settings.FRONTEND_HOST.rstrip('/')}/reset-password"
     body = {"email": email.lower().strip()}
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
         resp = await client.post(url, json=body, headers=headers, params={"redirect_to": redirect_url})
         if resp.status_code >= 400:
             error_data = resp.json()
@@ -294,13 +298,14 @@ def supabase_admin_update_password(supabase_uid: str, password: str) -> None:
     service_key = settings.SUPABASE_SERVICE_ROLE_KEY
     if not settings.SUPABASE_URL or not service_key:
         raise ValueError("Supabase URL and service role key required for admin password reset")
-    url = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/admin/users/{supabase_uid}"
+    uid_obj = uuid.UUID(str(supabase_uid))
+    url = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/admin/users/{uid_obj}"
     headers = {
         "apikey": service_key,
         "Authorization": f"Bearer {service_key}",
         "Content-Type": "application/json",
     }
-    with httpx.Client(timeout=10.0) as client:
+    with httpx.Client(timeout=10.0, follow_redirects=False) as client:
         resp = client.put(url, json={"password": password}, headers=headers)
         if resp.status_code >= 400:
             error_data = resp.json() if resp.text else {}

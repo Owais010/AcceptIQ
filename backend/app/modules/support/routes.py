@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.config import settings
-from app.modules.organizations.service import Actor, DB, current_user
+from app.modules.organizations.service import Actor, DB, current_user, rate_limit
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/support", tags=["support"])
@@ -79,6 +79,7 @@ def _optional_submitter_id(request: Request, db: DB) -> Optional[str]:
 
 @router.post("/inquiries", response_model=InquiryResponse)
 def submit_support_inquiry(inquiry: InquiryCreate, request: Request, db: DB):
+    rate_limit(request, "support_inquiry", limit=5, seconds=300)
     ticket_number = f"AIQ-{datetime.now(timezone.utc).strftime('%Y%m')}-{secrets.randbelow(900000) + 100000}"
     now_iso = datetime.now(timezone.utc).isoformat()
     submitter_id = _optional_submitter_id(request, db)

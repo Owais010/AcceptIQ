@@ -70,6 +70,7 @@ def list_release_issues(
         select(IssueRecord)
         .where(IssueRecord.release_id == release_id)
         .order_by(IssueRecord.created_at.desc())
+        .limit(500)
     ).all()
 
 class UpdateIssueInput(BaseModel):

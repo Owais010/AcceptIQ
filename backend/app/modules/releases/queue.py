@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Dict, Any
-from sqlalchemy import text
+from sqlalchemy import or_
 from sqlmodel import Session, select
 from app.modules.releases.models import JobOutbox, utc_now
 
@@ -59,23 +59,27 @@ def claim_next_job(
 
     # Postgres SKIP LOCKED claim
     is_sqlite = db.bind.dialect.name == "sqlite" if db.bind else False
-    for_update_clause = "" if is_sqlite else "FOR UPDATE SKIP LOCKED"
-    query = text(f"""
-        SELECT id FROM joboutbox
-        WHERE (status = 'queued' OR (status IN ('running', 'retrying') AND (lease_until IS NULL OR lease_until < :now)))
-          AND attempts < max_attempts
-        ORDER BY created_at ASC
-        {for_update_clause}
-        LIMIT 1
-    """)
-    result = db.execute(query, {"now": now}).fetchone()
-    if not result:
+    stmt = (
+        select(JobOutbox)
+        .where(
+            or_(
+                JobOutbox.status == "queued",
+                (
+                    JobOutbox.status.in_(("running", "retrying"))
+                    & or_(JobOutbox.lease_until.is_(None), JobOutbox.lease_until < now)
+                ),
+            ),
+            JobOutbox.attempts < JobOutbox.max_attempts,
+        )
+        .order_by(JobOutbox.created_at.asc())
+        .limit(1)
+    )
+    if not is_sqlite:
+        stmt = stmt.with_for_update(skip_locked=True)
+    job = db.exec(stmt).first()
+    if not job:
         return None
-
-    job_id = result[0]
-    if isinstance(job_id, str):
-        job_id = uuid.UUID(job_id)
-    return _lock_and_claim_job(db, job_id, worker_id, lease_seconds)
+    return _lock_and_claim_job(db, job.id, worker_id, lease_seconds)
 
 
 def claim_job_by_id(
@@ -87,19 +91,27 @@ def claim_job_by_id(
     """Atomically claim a specific JobOutbox entry when eligible."""
     now = utc_now()
     is_sqlite = db.bind.dialect.name == "sqlite" if db.bind else False
-    for_update_clause = "" if is_sqlite else "FOR UPDATE SKIP LOCKED"
-    query = text(f"""
-        SELECT id FROM joboutbox
-        WHERE id = :job_id
-          AND (status = 'queued' OR (status IN ('running', 'retrying') AND (lease_until IS NULL OR lease_until < :now)))
-          AND attempts < max_attempts
-        {for_update_clause}
-        LIMIT 1
-    """)
-    result = db.execute(query, {"job_id": job_id if not is_sqlite else job_id.hex, "now": now}).fetchone()
-    if not result:
+    stmt = (
+        select(JobOutbox)
+        .where(
+            JobOutbox.id == job_id,
+            or_(
+                JobOutbox.status == "queued",
+                (
+                    JobOutbox.status.in_(("running", "retrying"))
+                    & or_(JobOutbox.lease_until.is_(None), JobOutbox.lease_until < now)
+                ),
+            ),
+            JobOutbox.attempts < JobOutbox.max_attempts,
+        )
+        .limit(1)
+    )
+    if not is_sqlite:
+        stmt = stmt.with_for_update(skip_locked=True)
+    job = db.exec(stmt).first()
+    if not job:
         return None
-    return _lock_and_claim_job(db, job_id, worker_id, lease_seconds)
+    return _lock_and_claim_job(db, job.id, worker_id, lease_seconds)
 
 def renew_job_lease(
     db: Session,

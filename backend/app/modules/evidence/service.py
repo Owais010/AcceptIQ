@@ -15,6 +15,16 @@ from app.modules.evidence.engine import evaluate_session_evidence
 from app.core.config import settings
 from app.core.storage import BUCKET_EVIDENCE, get_tenant_storage_path, storage
 
+_MAX_RRWEB_STREAM_BYTES = 25 * 1024 * 1024
+_ALLOWED_ARTIFACT_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".pdf", ".txt", ".json", ".log", ".csv"}
+_IMAGE_SIGNATURES = {
+    ".png": (b"\x89PNG\r\n\x1a\n",),
+    ".jpg": (b"\xff\xd8\xff",),
+    ".jpeg": (b"\xff\xd8\xff",),
+    ".webp": (b"RIFF",),
+}
+
+
 def get_evidence_storage_dir() -> Path:
     return settings.get_evidence_storage_dir()
 
@@ -193,6 +203,8 @@ def ingest_rrweb_events(
             existing_events = []
     existing_events.extend(events)
     encoded_events = json.dumps(existing_events).encode("utf-8")
+    if len(encoded_events) > _MAX_RRWEB_STREAM_BYTES:
+        raise HTTPException(status_code=413, detail="Recorded session replay exceeds 25 MiB storage limit.")
     file_path.write_bytes(encoded_events)
     if storage.is_supabase_enabled:
         storage.upload_file(BUCKET_EVIDENCE, remote_key, encoded_events, "application/json")
@@ -311,6 +323,12 @@ def read_verified_artifact(artifact: EvidenceArtifact) -> bytes:
         raise HTTPException(409, "Artifact integrity verification failed")
     return contents
 
+def _sanitize_artifact_filename(filename: str) -> str:
+    base = Path(filename or "artifact.png").name
+    cleaned = "".join(ch if (ch.isalnum() or ch in "._-") else "_" for ch in base).strip("._")
+    return cleaned or "artifact.bin"
+
+
 def _validate_and_persist_artifact(
     db: Session,
     session: ExecutionSession,
@@ -319,10 +337,28 @@ def _validate_and_persist_artifact(
     file_bytes: bytes,
     storage_path_override: Optional[str] = None,
 ) -> EvidenceArtifact:
-    if content_type.startswith("image/") or filename.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
+    ext = Path(filename or "").suffix.lower()
+    normalized_ct = (content_type or "application/octet-stream").split(";", 1)[0].strip().lower()
+    if ext not in _ALLOWED_ARTIFACT_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported evidence file type '{ext}'. Allowed: {', '.join(sorted(_ALLOWED_ARTIFACT_EXTENSIONS))}.",
+        )
+    if normalized_ct in {"image/svg+xml", "text/html", "application/xhtml+xml", "application/javascript", "text/javascript"}:
+        raise HTTPException(status_code=400, detail=f"Executable/active evidence MIME type '{normalized_ct}' is prohibited.")
+    if ext == ".pdf" and not file_bytes.lstrip().startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="Invalid PDF artifact signature.")
+
+    if normalized_ct.startswith("image/") or ext in {".png", ".jpg", ".jpeg", ".webp"}:
+        sigs = _IMAGE_SIGNATURES.get(ext, ())
+        if sigs and not any(file_bytes.startswith(sig) for sig in sigs):
+            raise HTTPException(status_code=400, detail="Invalid or corrupt screenshot artifact: signature does not match file extension.")
+        if ext == ".webp" and file_bytes[8:12] != b"WEBP":
+            raise HTTPException(status_code=400, detail="Invalid or corrupt screenshot artifact: invalid WebP image signature.")
         try:
             import io
             from PIL import Image
+            Image.MAX_IMAGE_PIXELS = 25_000_000
             img = Image.open(io.BytesIO(file_bytes))
             img.verify()
             img = Image.open(io.BytesIO(file_bytes))
@@ -335,7 +371,8 @@ def _validate_and_persist_artifact(
     final_storage_path = storage_path_override
     if not final_storage_path:
         ensure_evidence_storage()
-        storage_filename = f"{session.id}_{uuid.uuid4().hex[:8]}_{Path(filename).name}"
+        safe_name = _sanitize_artifact_filename(filename)
+        storage_filename = f"{session.id}_{uuid.uuid4().hex[:8]}_{safe_name}"
         local_path = str(get_evidence_storage_dir() / storage_filename)
         with open(local_path, "wb") as f:
             f.write(file_bytes)

@@ -35,7 +35,8 @@ current_build = os.environ.get("SHOPFLOW_DEPLOYED_BUILD_ID", "v1.0.0")  # Author
 ALLOWED_ACCEPTIQ_ORIGINS = {
     ACCEPTIQ_API_URL.rstrip("/"),
     "https://acceptiq-app.vercel.app",
-    *[o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ACCEPTIQ_ORIGINS", "").split(",") if o.strip()],
+    "https://acceptiq-eight.vercel.app",
+    "https://acceptiq-git-deployment-vercel-owais-projects-14ec6872.vercel.app",
     "http://127.0.0.1:8000",
     "http://127.0.0.1:8001",
     "http://localhost:8000",
@@ -168,7 +169,8 @@ def emit_acceptiq_outcome(session_id: str, event_type: str, build_id: str, attri
             f"{target_api}/api/v1/integrations/evidence/outcome",
             content=raw_body,
             headers=headers,
-            timeout=5.0
+            timeout=5.0,
+            follow_redirects=False,
         )
         if resp.status_code >= 400:
             print(f"[ShopFlow] AcceptIQ outcome rejected HTTP {resp.status_code} ({event_type}): {resp.text[:300]}")
@@ -470,6 +472,19 @@ def cancel_order(order_id: str, req: CancelRequest):
         }, api_url=req.acceptiq_api_url)
 
     return {"order": order_dict, "refund": refund_record}
+
+@app.middleware("http")
+async def shopflow_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.update({
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "X-Frame-Options": "DENY",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+    })
+    return response
+
 
 # Static assets (rrweb.min.js etc.)
 app.mount("/static", StaticFiles(directory=os.path.join(os.path.dirname(__file__), "static")), name="static")

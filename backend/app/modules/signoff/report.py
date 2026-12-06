@@ -2,7 +2,11 @@ import io
 import json
 import uuid
 import hashlib
-from xml.sax.saxutils import escape
+from html import escape as _html_escape
+
+
+def escape(value: Any) -> str:
+    return _html_escape(str(value), quote=True)
 from datetime import datetime, timezone
 from typing import Dict, Any, Tuple
 from sqlmodel import Session, select

@@ -1,14 +1,14 @@
 import uuid
 from typing import Optional, Dict, Any
 from pathlib import Path
-from fastapi import APIRouter, HTTPException, Depends, Response
+from fastapi import APIRouter, HTTPException, Depends, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlmodel import select
 
 from app.core.storage import storage
 from app.models import User
-from app.modules.organizations.service import Actor, DB, project_access, audit
+from app.modules.organizations.service import Actor, DB, project_access, audit, rate_limit
 from app.modules.releases.models import ReleaseCycle
 from app.modules.signoff.models import ApprovalRecord
 from app.modules.signoff.engine import evaluate_readiness_gate
@@ -106,9 +106,11 @@ def get_approval_status(
 @router.get("/releases/{release_id}/audit-report.json")
 def download_audit_json(
     release_id: uuid.UUID,
+    request: Request,
     actor: Actor,
     db: DB
 ):
+    rate_limit(request, "report_download", limit=30, seconds=60)
     cycle = db.get(ReleaseCycle, release_id)
     if not cycle:
         raise HTTPException(status_code=404, detail="Release cycle not found")
@@ -144,9 +146,11 @@ def download_audit_json(
 @router.get("/releases/{release_id}/audit-report.pdf")
 def download_audit_pdf(
     release_id: uuid.UUID,
+    request: Request,
     actor: Actor,
     db: DB
 ):
+    rate_limit(request, "report_download", limit=30, seconds=60)
     cycle = db.get(ReleaseCycle, release_id)
     if not cycle:
         raise HTTPException(status_code=404, detail="Release cycle not found")

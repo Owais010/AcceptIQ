@@ -691,14 +691,20 @@
       recalculateCart();
     }
 
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, function (ch) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch];
+      });
+    }
+
     async function loadCatalog() {
       const prods = await fetch("/api/catalog").then(r => r.json());
       const container = document.getElementById("catalog");
       container.innerHTML = prods.map(p => `
         <div class="card">
-          <h3>${p.name}</h3>
-          <div class="price">${p.price_display}</div>
-          <button class="btn" ${!p.in_stock ? "disabled" : ""} onclick="addToCart('${p.id}')">
+          <h3>${escapeHtml(p.name)}</h3>
+          <div class="price">${escapeHtml(p.price_display)}</div>
+          <button class="btn" ${!p.in_stock ? "disabled" : ""} onclick="addToCart('${escapeHtml(p.id)}')">
             ${p.in_stock ? "Add to Cart" : "Out of Stock"}
           </button>
         </div>
@@ -743,11 +749,11 @@
       }
       container.innerHTML = cart.map(item => `
         <div class="cart-row">
-          <span>${item.product_id}</span>
+          <span>${escapeHtml(item.product_id)}</span>
           <div class="qty-controls">
-            <button class="qty-btn" onclick="changeQty('${item.product_id}', -1)">-</button>
-            <b>${item.quantity}</b>
-            <button class="qty-btn" onclick="changeQty('${item.product_id}', 1)">+</button>
+            <button class="qty-btn" onclick="changeQty('${escapeHtml(item.product_id)}', -1)">-</button>
+            <b>${Number(item.quantity) || 0}</b>
+            <button class="qty-btn" onclick="changeQty('${escapeHtml(item.product_id)}', 1)">+</button>
           </div>
         </div>
       `).join("");
@@ -815,13 +821,13 @@
       const res = await resp.json();
       if (!resp.ok) {
         const msg = res.detail || "Payment could not be completed.";
-        if (notice) notice.innerHTML = `<div class="notice" style="background:#fee2e2;color:#991b1b;">Payment Declined: ${msg}</div>`;
+        if (notice) notice.innerHTML = `<div class="notice" style="background:#fee2e2;color:#991b1b;">Payment Declined: ${escapeHtml(msg)}</div>`;
         alert(`Payment Declined: ${msg}`);
         return;
       }
 
       const delDisp = res.delivery_fee_minor === 0 ? "FREE" : `INR ${res.delivery_fee_minor / 100}`;
-      if (notice) notice.innerHTML = `<div class="notice success"><b>Order ${res.order_id} confirmed!</b> Total: ${res.total_display} (Delivery: ${delDisp})</div>`;
+      if (notice) notice.innerHTML = `<div class="notice success"><b>Order ${escapeHtml(res.order_id)} confirmed!</b> Total: ${escapeHtml(res.total_display)} (Delivery: ${escapeHtml(delDisp)})</div>`;
       alert(`Order ${res.order_id} confirmed!\nTotal: ${res.total_display}\nDelivery: INR ${res.delivery_fee_minor / 100}`);
       cart = [];
       appliedCoupon = "";
@@ -842,13 +848,13 @@
       container.innerHTML = orders.map(o => `
         <div style="border-bottom: 1px solid var(--border); padding: 0.75rem 0; display:flex; justify-content:space-between; align-items:center;">
           <div>
-            <b>${o.order_id}</b> · ${o.total_display}
+            <b>${escapeHtml(o.order_id)}</b> · ${escapeHtml(o.total_display)}
             <span class="badge" style="background:${o.status === 'cancelled' ? '#fee2e2' : '#dcfce7'}; margin-left:0.5rem; font-size:0.75rem; padding:0.2rem 0.5rem; border-radius:4px;">
-              ${o.status.toUpperCase()}
+              ${escapeHtml(String(o.status || "").toUpperCase())}
             </span>
           </div>
           <div>
-            ${o.status !== 'cancelled' ? `<button class="btn btn-secondary" style="width:auto; font-size:0.8rem; padding:0.3rem 0.6rem;" onclick="cancelOrder('${o.order_id}')">Cancel Order & Refund</button>` : '<small style="color:var(--muted);">Refund completed</small>'}
+            ${o.status !== 'cancelled' ? `<button class="btn btn-secondary" style="width:auto; font-size:0.8rem; padding:0.3rem 0.6rem;" onclick="cancelOrder('${escapeHtml(o.order_id)}')">Cancel Order & Refund</button>` : '<small style="color:var(--muted);">Refund completed</small>'}
           </div>
         </div>
       `).join("");

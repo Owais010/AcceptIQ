@@ -62,6 +62,7 @@ export function RRWebPlayerView({ sessionId }: RRWebPlayerViewProps) {
             height: 380,
             autoPlay: false,
             speed: 1,
+            UNSAFE_replayCanvas: false,
           },
         })
       } catch (e) {

@@ -10,6 +10,16 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "../co
 import { Alert, AlertTitle, AlertDescription } from "../components/ui/alert"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "../components/ui/dialog"
 
+function isSafeExternalUrl(rawUrl: string | null | undefined): boolean {
+  if (!rawUrl) return false
+  try {
+    const parsed = new URL(rawUrl.trim())
+    return (parsed.protocol === "https:" || parsed.protocol === "http:") && !parsed.username && !parsed.password
+  } catch {
+    return false
+  }
+}
+
 export function JiraIssueCenter() {
   const { releaseId } = useParams({ strict: false }) as { releaseId: string }
   const queryClient = useQueryClient()
@@ -290,15 +300,21 @@ export function JiraIssueCenter() {
                       <div className="space-y-1.5 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           {iss.external_key ? (
-                            <a
-                              href={iss.external_url || "#"}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
-                            >
-                              <span>{iss.external_key}</span>
-                              <span className="text-[10px]">↗</span>
-                            </a>
+                            isSafeExternalUrl(iss.external_url) ? (
+                              <a
+                                href={iss.external_url!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+                              >
+                                <span>{iss.external_key}</span>
+                                <span className="text-[10px]">↗</span>
+                              </a>
+                            ) : (
+                              <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+                                {iss.external_key}
+                              </span>
+                            )
                           ) : (
                             <span className="font-mono text-xs text-slate-600 dark:text-slate-400">QUEUED</span>
                           )}

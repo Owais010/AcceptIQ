@@ -79,7 +79,9 @@ jobs:
 
       - name: Typecheck and build production bundle
         working-directory: frontend
-        run: npm run build
+        run: |
+          npx tsc --noEmit
+          npm run build
 
       - name: Verify no server secrets leaked into built bundle
         run: |
@@ -107,8 +109,9 @@ jobs:
           npm audit --omit=dev --audit-level=high
           npm audit --audit-level=high
 
-      - name: Audit Python dependencies with pip-audit
+      - name: Audit Python dependencies & run Bandit SAST
         run: |
           curl -LsSf https://astral.sh/uv/install.sh | sh
           export PATH="$HOME/.local/bin:$PATH"
           uvx pip-audit -r requirements.txt
+          uvx bandit -r backend/app demo-app -ll -ii -q

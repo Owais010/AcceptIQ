@@ -49,8 +49,8 @@ AcceptIQ unifies these stages into a governed lifecycle: uploaded BRDs are parse
 | Domain | Implemented Functionality | Verification & Configuration Notes |
 |---|---|---|
 | **Multi-Tenancy & RBAC** | Organization & project isolation, 6 project/org roles (`admin`, `ba`, `pm`, `tester`, `owner`, `observer`), server-side membership checks | Verified via automated backend authorization tests and PostgreSQL tenant scoping |
-| **Authentication & Invitations** | `HttpOnly` cookie sessions with 8h sliding expiry, `X-CSRF-Token` mutation checks, password recovery, single-use project invitations, optional Supabase JWKS/JWT bridge | Locally verified with Mailpit; production registration/invitations/recovery configured via Supabase Auth |
-| **BRD Studio & Versioning** | PDF/DOCX/TXT/MD ingestion with SHA-256 digests, source excerpt provenance, ambiguity detection (`clear` vs `ambiguous`), immutable approved `DocumentVersion` snapshots | Native TXT/MD + `pypdf`/`python-docx` fallbacks verified cleanly; full Docling OCR models are optional/not bundled |
+| **Authentication & Invitations** | `HttpOnly` cookie sessions with 8h sliding expiry, `X-CSRF-Token` mutation checks, password recovery, single-use project invitations, optional Supabase JWKS (`ES256`/`RS256`) JWT bridge with verified-email guard | Locally verified with Mailpit; production registration/invitations/recovery configured via Supabase Auth |
+| **BRD Studio & Versioning** | PDF/DOCX/TXT/MD ingestion with SHA-256 digests, magic-byte & DOCX ZIP-bomb checks, source excerpt provenance, ambiguity detection (`clear` vs `ambiguous`), immutable approved `DocumentVersion` snapshots | Native TXT/MD + `pypdf`/`python-docx` fallbacks verified cleanly; full Docling OCR models are optional/not bundled |
 | **Release & Checklist Governance** | Signed deployment webhooks (`event_id` idempotency), automatic binding to awaiting releases, published `ChecklistVersion` immutability, configurable assurance tiers (`L1`–`L4`) with policy floors & reduction justifications | Automated tests verify webhook replay rejection, draft/published boundaries, and reduction audit trails |
 | **Tester Execution & Evidence** | Single-use launch token exchange, origin-validated cross-origin ingestion, `rrweb` consented masked recording, L4 HMAC-SHA256 outcome evaluation via AST-validated deterministic predicate evaluator | Verified end-to-end against standalone [ShopFlow](https://shopflow-uat.vercel.app) staging deployment |
 | **Defects, Reminders & Outbox** | UAT defect reporting with `uat-origin` tags, durable PostgreSQL job queue (`SKIP LOCKED` + leases), Jira Cloud REST v3 adapter + sandbox adapter, deadline reminders | Sandbox adapter + outbox crash/recovery verified in automated tests; live Jira Cloud requires tenant credentials |
@@ -190,8 +190,8 @@ During live cloud deployment and UAT testing, several production bottlenecks and
 ### 1. Clone & Configure Environment Templates
 
 ```powershell
-git clone https://github.com/Owais010/AcceptIQ-Portfolio.git
-cd AcceptIQ-Portfolio
+git clone https://github.com/Owais010/AcceptIQ.git
+cd AcceptIQ
 ```
 
 Create `.env` using random development secrets (do **not** connect to production credentials):
@@ -272,18 +272,18 @@ docker compose --env-file .env.production -f docker-compose.prod.yml up --build 
 ## 11. Repository Structure
 
 ```text
-AcceptIQ-Portfolio/
-├── .github/workflows/ci.yml      # GitHub Actions: pytest, migrations, Vite build, Gitleaks, audits
+AcceptIQ/
+├── .github/workflows/ci.yml      # GitHub Actions: pytest, migrations, Vite build, Gitleaks, Bandit, audits
 ├── api/index.py                  # Vercel Python serverless FastAPI entrypoint
 ├── backend/
 │   ├── alembic.ini               # Alembic migration configuration
 │   ├── app/
 │   │   ├── alembic/versions/     # 18 schema & index migrations (up to f6a7b8c9d0e1)
-│   │   ├── api/                  # Shared dependencies & versioned router registry
-│   │   ├── core/                 # Settings validation, DB engine/pooling, security, Supabase, storage
+│   │   ├── api/                  # Shared dependencies, versioned router, health & cron routes
+│   │   ├── core/                 # Settings validation, DB engine/pooling, security, Supabase, storage, SSRF guards
 │   │   ├── modules/              # organizations, requirements, releases, evidence, issues, signoff, support
 │   │   └── worker.py             # Durable PostgreSQL outbox worker (SKIP LOCKED + leases)
-│   └── tests/                    # 35 pytest modules covering auth, RBAC, L1–L4, governance, worker
+│   └── tests/                    # 36 pytest modules covering auth, RBAC, OWASP ASVS, L1–L4, governance, worker
 ├── certs/                        # Public root CA certificate for verify-full PostgreSQL TLS
 ├── demo-app/                     # Standalone ShopFlow synthetic staging target (FastAPI + rrweb)
 ├── docs/
@@ -316,9 +316,9 @@ AcceptIQ-Portfolio/
 
 | Check | Command | Clean-Room Outcome |
 |---|---|---|
-| **Backend Automated Suite** | `uv run pytest backend/tests -q` | **299 passed, 1 skipped** (`test_phase02_requirements.py` row-lock concurrency test skips on SQLite when `TEST_DATABASE_URL` PostgreSQL is unset) |
-| **Frontend TypeScript + Build** | `cd frontend && npm run build` | **Passed** (`tsc -p tsconfig.build.json && vite build`, `0` errors) |
-| **Python Dependency Audit** | `uvx pip-audit -r requirements.txt` | **0 vulnerabilities found** |
+| **Backend Automated Suite** | `uv run pytest backend/tests -q` | **306 passed, 1 skipped** (`test_phase02_requirements.py` row-lock concurrency test skips on SQLite when `TEST_DATABASE_URL` PostgreSQL is unset) |
+| **Frontend TypeScript + Build** | `cd frontend && npx tsc --noEmit && npm run build` | **Passed** (`tsc --noEmit`, `tsc -p tsconfig.build.json && vite build`, `0` errors) |
+| **Python SAST & Audit** | `uvx bandit -r backend/app demo-app -ll -ii -q` & `uvx pip-audit -r requirements.txt` | **0** Medium/High Bandit findings; **0** known vulnerabilities |
 | **Node Dependency Audits** | `npm audit --omit=dev` / `npm audit` | **0 vulnerabilities found** |
 | **Secret Scan** | `gitleaks detect --source . --redact` | **0 leaks** on sanitized repository |
 

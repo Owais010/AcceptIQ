@@ -1,6 +1,7 @@
 import hashlib
 import io
 import re
+import zipfile
 from pathlib import Path
 from typing import Dict, Any, List, Tuple
 from pypdf import PdfReader
@@ -12,6 +13,9 @@ except ImportError:  # Lightweight serverless runtime without pandas/numpy docli
     _DoclingDocument = None
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB limit
+MAX_PDF_PAGES = 500
+MAX_DOCX_ENTRIES = 500
+MAX_DOCX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # 50MB decompression limit
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 
 PROMPT_INJECTION_PATTERNS = [
@@ -65,9 +69,13 @@ def parse_markdown_or_txt(content_str: str) -> Tuple[str, Dict[str, Any], int]:
     return content_str, provenance, 1
 
 def parse_pdf(content_bytes: bytes) -> Tuple[str, Dict[str, Any], int]:
+    if not content_bytes.lstrip().startswith(b"%PDF-"):
+        raise DocumentParserError("Invalid PDF signature: file header does not start with %PDF-")
     try:
         reader = PdfReader(io.BytesIO(content_bytes))
         total_pages = len(reader.pages)
+        if total_pages > MAX_PDF_PAGES:
+            raise DocumentParserError(f"PDF page count ({total_pages}) exceeds maximum allowed limit ({MAX_PDF_PAGES})")
         full_text_parts = []
         provenance: Dict[str, Any] = {"pages": [], "sections": []}
         char_offset = 0
@@ -89,7 +97,30 @@ def parse_pdf(content_bytes: bytes) -> Tuple[str, Dict[str, Any], int]:
     except Exception as e:
         raise DocumentParserError(f"Failed to parse PDF document: {str(e)}")
 
+def _validate_docx_archive(content_bytes: bytes) -> None:
+    if not content_bytes.startswith(b"PK\x03\x04"):
+        raise DocumentParserError("Invalid DOCX signature: expected ZIP container header")
+    try:
+        with zipfile.ZipFile(io.BytesIO(content_bytes)) as zf:
+            infos = zf.infolist()
+            if len(infos) > MAX_DOCX_ENTRIES:
+                raise DocumentParserError(f"DOCX archive entry count exceeds safe bound ({MAX_DOCX_ENTRIES})")
+            total_uncompressed = 0
+            for info in infos:
+                name = info.filename.replace("\\", "/")
+                if name.startswith("/") or ".." in name.split("/"):
+                    raise DocumentParserError("DOCX archive contains unsafe entry path")
+                total_uncompressed += max(0, info.file_size)
+                if total_uncompressed > MAX_DOCX_UNCOMPRESSED_BYTES:
+                    raise DocumentParserError("DOCX decompressed payload exceeds maximum safe expansion bound")
+    except DocumentParserError:
+        raise
+    except zipfile.BadZipFile as exc:
+        raise DocumentParserError("Corrupt DOCX archive container") from exc
+
+
 def parse_docx(content_bytes: bytes) -> Tuple[str, Dict[str, Any], int]:
+    _validate_docx_archive(content_bytes)
     try:
         doc = DocxReader(io.BytesIO(content_bytes))
         paragraphs = []

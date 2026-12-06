@@ -1,12 +1,13 @@
 import uuid
 from typing import List, Optional, Dict, Any
-from fastapi import APIRouter, BackgroundTasks, UploadFile, File, Form, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, UploadFile, File, Form, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlmodel import select
 from app.models import User
 from app.core.config import settings
 from app.core.storage import BUCKET_DOCUMENTS, get_tenant_storage_path, storage
-from app.modules.organizations.service import Actor, DB, project_access, audit
+from app.modules.organizations.service import Actor, DB, project_access, audit, rate_limit
+from app.modules.requirements.parser import MAX_FILE_SIZE
 from app.modules.requirements.models import Document, DocumentVersion, AcceptanceCriterion
 from app.modules.releases.models import JobOutbox
 from app.modules.releases.queue import enqueue_job
@@ -48,12 +49,16 @@ class CriterionCreateInput(BaseModel):
 @router.post("/projects/{project_id}/documents/upload", status_code=201)
 async def upload_document(
     project_id: uuid.UUID,
+    request: Request,
     actor: Actor,
     db: DB,
     file: UploadFile = File(...),
 ):
     project = project_access(db, actor, project_id, roles={"ba", "pm"}, admin=True)
-    content = await file.read()
+    rate_limit(request, f"doc_upload:{project.id}", limit=20, seconds=60)
+    content = await file.read(MAX_FILE_SIZE + 1)
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=413, detail=f"Document size exceeds maximum allowed bound of {MAX_FILE_SIZE // (1024 * 1024)}MB")
     if not content:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
@@ -86,10 +91,12 @@ class SignedUploadCompleteRequest(BaseModel):
 def create_document_signed_upload(
     project_id: uuid.UUID,
     payload: SignedUploadRequest,
+    request: Request,
     actor: Actor,
     db: DB,
 ):
     project = project_access(db, actor, project_id, roles={"ba", "pm"}, admin=True)
+    rate_limit(request, f"doc_upload:{project.id}", limit=20, seconds=60)
     if not storage.is_supabase_enabled:
         raise HTTPException(status_code=501, detail="Direct signed storage upload requires Supabase Storage.")
     doc_id = uuid.uuid4()
@@ -150,6 +157,7 @@ class AuthorizeAIInput(BaseModel):
 def extract_document_criteria(
     project_id: uuid.UUID,
     document_id: uuid.UUID,
+    request: Request,
     actor: Actor,
     db: DB,
     response: Response,
@@ -160,6 +168,7 @@ def extract_document_criteria(
     replace_drafts: bool = Query(default=False),
 ):
     project = project_access(db, actor, project_id, roles={"ba", "pm"}, admin=True)
+    rate_limit(request, f"ai_extract:{project.id}", limit=15, seconds=60)
     doc = db.get(Document, document_id)
     if not doc or doc.project_id != project.id:
         raise HTTPException(status_code=404, detail="Document not found")

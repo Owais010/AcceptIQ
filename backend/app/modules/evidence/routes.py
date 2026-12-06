@@ -9,7 +9,7 @@ from sqlmodel import select
 
 from app.models import User
 from app.core.config import settings
-from app.modules.organizations.service import Actor, DB, project_access, current_user, audit
+from app.modules.organizations.service import Actor, DB, project_access, current_user, audit, rate_limit
 from app.modules.organizations.models import Project, ProjectRole
 from app.modules.releases.models import Assignment, ReleaseCycle, ChecklistItem
 from app.modules.evidence.models import ExecutionSession, EvidenceEvent, EvidenceArtifact, utc_now
@@ -40,7 +40,7 @@ class BrowserEventItem(BaseModel):
     payload: Dict[str, Any]
 
 class BrowserEventsBatch(BaseModel):
-    events: List[BrowserEventItem]
+    events: List[BrowserEventItem] = Field(max_length=200)
 
 class BackendOutcomeInput(BaseModel):
     session_id: uuid.UUID
@@ -167,12 +167,14 @@ def start_session(
 def exchange_launch_token_endpoint(
     session_id: uuid.UUID,
     payload: ExchangeLaunchTokenInput,
+    request: Request,
     db: DB
 ):
     """
     Exchanges a single-use launch token for a scoped browser ingestion session token.
     Once consumed, subsequent attempts are rejected.
     """
+    rate_limit(request, "exchange_launch_token", limit=20, seconds=60)
     browser_token, expires_at = exchange_launch_token(db, session_id, payload.token)
     return {
         "status": "exchanged",
@@ -204,13 +206,14 @@ def record_browser_events(
     request: Request,
     db: DB
 ):
+    rate_limit(request, "evidence_browser_events", limit=120, seconds=60)
     session = authenticate_browser_or_user(session_id, db, request, require_consent=True)
     raw_events = [e.model_dump() for e in batch.events]
     count = ingest_browser_events(db, session.id, raw_events)
     return {"status": "ok", "ingested_count": count}
 
 class RRWebBatchInput(BaseModel):
-    events: List[Dict[str, Any]]
+    events: List[Dict[str, Any]] = Field(max_length=1500)
 
 @router.post("/sessions/{session_id}/rrweb-events", status_code=200)
 def record_rrweb_events(
@@ -219,6 +222,7 @@ def record_rrweb_events(
     request: Request,
     db: DB
 ):
+    rate_limit(request, "evidence_rrweb", limit=60, seconds=60)
     session = authenticate_browser_or_user(session_id, db, request, require_consent=True)
     count = ingest_rrweb_events(db, session.id, batch.events)
     return {"status": "ok", "ingested_count": count}
@@ -246,6 +250,7 @@ async def upload_artifact(
     db: DB,
     file: UploadFile = File(...)
 ):
+    rate_limit(request, "evidence_artifact_upload", limit=30, seconds=60)
     session = authenticate_browser_or_user(session_id, db, request, require_consent=False)
 
     limit = 16 * 1024 * 1024
@@ -372,6 +377,7 @@ async def record_backend_outcome(
     Validates canonical HMAC-SHA256 signature, timestamp freshness, active session state,
     matching build correlation, and duplicate idempotency.
     """
+    rate_limit(request, "evidence_backend_outcome", limit=120, seconds=60)
     session = db.get(ExecutionSession, payload.session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Execution session not found")

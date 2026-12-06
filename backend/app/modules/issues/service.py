@@ -3,7 +3,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Optional, List, Dict, Any, Tuple
 from fastapi import HTTPException
 from sqlmodel import Session, select
-from sqlalchemy import text
+from sqlalchemy import or_
 
 from app.models import User
 from app.modules.organizations.models import Project
@@ -192,22 +192,28 @@ def process_jira_outbox(
     for_update_clause = "" if is_sqlite else "FOR UPDATE SKIP LOCKED"
 
     for _ in range(limit):
-        query = text(f"""
-            SELECT id FROM joboutbox
-            WHERE kind = 'jira.sync'
-              AND (status = 'queued' OR (status IN ('running', 'retrying') AND (lease_until IS NULL OR lease_until < :now)))
-              AND attempts < max_attempts
-            ORDER BY created_at ASC
-            {for_update_clause}
-            LIMIT 1
-        """)
-        row = db.execute(query, {"now": now}).fetchone()
-        if not row:
-            break
-        job_id = uuid.UUID(row[0]) if isinstance(row[0], str) else row[0]
-        job = db.get(JobOutbox, job_id)
+        stmt = (
+            select(JobOutbox)
+            .where(
+                JobOutbox.kind == "jira.sync",
+                or_(
+                    JobOutbox.status == "queued",
+                    (
+                        JobOutbox.status.in_(("running", "retrying"))
+                        & or_(JobOutbox.lease_until.is_(None), JobOutbox.lease_until < now)
+                    ),
+                ),
+                JobOutbox.attempts < JobOutbox.max_attempts,
+            )
+            .order_by(JobOutbox.created_at.asc())
+            .limit(1)
+        )
+        if not is_sqlite:
+            stmt = stmt.with_for_update(skip_locked=True)
+        job = db.exec(stmt).first()
         if not job:
-            continue
+            break
+        job_id = job.id
 
         job.status = "running"
         job.locked_by = worker_id

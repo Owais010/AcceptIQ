@@ -43,6 +43,7 @@ class Settings(BaseSettings):
         default_factory=lambda: bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
     )
     CRON_SECRET: str | None = None
+    DB_HEALTH_MONITOR_SECRET: str | None = None
     DATABASE_URL: PostgresDsn | str
     MIGRATION_DATABASE_URL: PostgresDsn | str | None = None
     RUNTIME_DATABASE_URL: PostgresDsn | str | None = None

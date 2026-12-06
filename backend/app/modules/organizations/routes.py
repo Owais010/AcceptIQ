@@ -436,7 +436,8 @@ def _is_expired(expires_at) -> bool:
 
 
 @router.get("/auth/invitation-details")
-def get_invitation_details(token: str, db: DB) -> dict:
+def get_invitation_details(token: str, request: Request, db: DB) -> dict:
+    rate_limit(request, "invite_details", limit=30, seconds=60)
     th = digest(token)
     record = db.exec(select(ActionToken).where(ActionToken.token_hash == th, ActionToken.kind == "invite", ActionToken.consumed == False)).first()
     if not record and settings.SUPABASE_URL:
@@ -476,6 +477,8 @@ def accept_invite(body: TokenInput, request: Request, db: DB) -> dict:
         db.add(record)
     else:
         supa_payload = verify_supabase_token(body.token) if settings.SUPABASE_URL else None
+        if supa_payload and (supa_payload.get("email_verified") is False or (supa_payload.get("user_metadata") or {}).get("email_verified") is False):
+            raise HTTPException(422, "Verified email address is required to accept an invitation")
         supa_email = str((supa_payload or {}).get("email") or "").lower().strip()
         supa_uid = str((supa_payload or {}).get("sub") or "").strip() or None
         if not supa_email:
@@ -515,6 +518,7 @@ def accept_invite(body: TokenInput, request: Request, db: DB) -> dict:
                 headers={"apikey": settings.SUPABASE_ANON_KEY, "Content-Type": "application/json"},
                 json={"email": user.email, "password": body.password},
                 timeout=10.0,
+                follow_redirects=False,
             )
             if chk.status_code >= 400:
                 raise HTTPException(401, "For an existing account, enter its current password")
@@ -736,7 +740,7 @@ def invite(org_id: uuid.UUID, body: InviteInput, request: Request, user: Actor, 
     return {
         "message": "Invitation created",
         "delivery_status": delivery_status,
-        "invitation_token": token if delivery_status == "pending_smtp_configuration" else None,
+        "invitation_token": token if (settings.FASTAPI_ENV == "development" and delivery_status == "pending_smtp_configuration") else None,
     }
 
 
@@ -776,8 +780,9 @@ def list_pending_invitations(org_id: uuid.UUID, user: Actor, db: DB):
 
 
 @router.post("/organizations/{org_id}/invitations/{invitation_id}/resend")
-def resend_invitation(org_id: uuid.UUID, invitation_id: uuid.UUID, user: Actor, db: DB):
+def resend_invitation(org_id: uuid.UUID, invitation_id: uuid.UUID, request: Request, user: Actor, db: DB):
     membership(db, user, org_id, admin=True)
+    rate_limit(request, f"invite:{org_id}", 20, 3600)
     record = db.get(ActionToken, invitation_id)
     if not record or record.organization_id != org_id or record.consumed:
         raise HTTPException(404, "Pending invitation not found")
@@ -799,7 +804,7 @@ def resend_invitation(org_id: uuid.UUID, invitation_id: uuid.UUID, user: Actor, 
     return {
         "message": "Invitation resent",
         "delivery_status": delivery_status,
-        "invitation_token": new_token if delivery_status != "provider_accepted" else None
+        "invitation_token": new_token if (settings.FASTAPI_ENV == "development" and delivery_status == "pending_smtp_configuration") else None,
     }
 
 
@@ -936,7 +941,9 @@ def profile(body: ProfileInput, user: Actor, db: DB) -> dict:
 
 
 @router.post("/auth/change-password")
-def change_password(body: PasswordInput, user: Actor, db: DB) -> dict:
+def change_password(body: PasswordInput, request: Request, user: Actor, db: DB) -> dict:
+    check_origin(request)
+    rate_limit(request, "change_password", limit=10, seconds=60)
     valid, _ = verify_password(body.current_password, user.hashed_password)
     if not valid:
         raise HTTPException(422, "Current password is incorrect")

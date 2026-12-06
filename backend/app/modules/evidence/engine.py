@@ -19,6 +19,8 @@ def eval_safe_expr(node: ast.AST, variables: Dict[str, Any]) -> Any:
     elif isinstance(node, ast.Constant):
         return node.value
     elif isinstance(node, ast.Name):
+        if node.id.startswith("_"):
+            raise ValueError(f"Private identifier '{node.id}' is not permitted in expression")
         if node.id in variables:
             return variables[node.id]
         if node.id.lower() == "true":
@@ -92,11 +94,13 @@ def evaluate_predicate_string(predicate_str: str, payload: Dict[str, Any]) -> bo
       - Compound OR branches with grouping: "(cond1 AND cond2) OR (cond3 AND cond4)"
       - Comparison operators: ==, !=, >, >=, <, <=, in
     """
-    if not predicate_str or not predicate_str.strip():
+    if not predicate_str or not predicate_str.strip() or len(predicate_str) > 1000:
         return False
 
     # Split by OR branches (at least one branch must satisfy)
     or_branches = [b.strip() for b in predicate_str.split(" OR ")]
+    if len(or_branches) > 25:
+        return False
     for branch in or_branches:
         # Strip enclosing parentheses if present
         clean_branch = branch
@@ -104,11 +108,13 @@ def evaluate_predicate_string(predicate_str: str, payload: Dict[str, Any]) -> bo
             clean_branch = clean_branch[1:-1].strip()
 
         clauses = [c.strip() for c in clean_branch.split(" AND ")]
+        if len(clauses) > 25:
+            return False
         branch_passed = True
         for clause in clauses:
             clean_clause = clause.strip("()")
-            # Match pattern: field (==|!=|>=|<=|>|<) value
-            match = re.match(r"^([a-zA-Z0-9_]+)\s*(==|!=|>=|<=|>|<)\s*(.+)$", clean_clause)
+            # Match pattern: field (==|!=|>=|<=|>|<) value (reject leading underscore internal names)
+            match = re.match(r"^([a-zA-Z][a-zA-Z0-9_]*)\s*(==|!=|>=|<=|>|<)\s*(.+)$", clean_clause)
             if not match:
                 branch_passed = False
                 break

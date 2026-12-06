@@ -3,6 +3,8 @@ import uuid
 import httpx
 from typing import Dict, Any, Optional, Tuple
 
+from app.core.url_safety import validate_external_url
+
 class JiraAdapter:
     def create_issue(
         self,
@@ -27,7 +29,13 @@ class JiraAdapter:
 
 class LiveJiraAdapter(JiraAdapter):
     def __init__(self, base_url: str, email: str, api_token: str):
-        self.base_url = base_url.rstrip("/")
+        self.base_url = validate_external_url(
+            base_url,
+            allow_http_local=False,
+            allow_path=True,
+            field_name="JIRA_URL",
+            resolve_dns=False,
+        )
         self.email = email
         self.api_token = api_token
 
@@ -64,7 +72,7 @@ class LiveJiraAdapter(JiraAdapter):
         if custom_fields:
             payload["fields"].update(custom_fields)
 
-        with httpx.Client(timeout=10.0) as client:
+        with httpx.Client(timeout=10.0, follow_redirects=False) as client:
             resp = client.post(url, json=payload, auth=auth)
             resp.raise_for_status()
             data = resp.json()
@@ -75,7 +83,7 @@ class LiveJiraAdapter(JiraAdapter):
     def get_issue_status(self, external_key: str) -> str:
         url = f"{self.base_url}/rest/api/3/issue/{external_key}?fields=status"
         auth = (self.email, self.api_token)
-        with httpx.Client(timeout=10.0) as client:
+        with httpx.Client(timeout=10.0, follow_redirects=False) as client:
             resp = client.get(url, auth=auth)
             resp.raise_for_status()
             data = resp.json()

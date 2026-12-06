@@ -81,7 +81,10 @@ def _persist_parsed_document(
     file_bytes: bytes,
     storage_path: str,
 ) -> Document:
-    parsed_info = parse_document_content(filename, file_bytes)
+    try:
+        parsed_info = parse_document_content(filename, file_bytes)
+    except DocumentParserError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     doc = Document(
         id=doc_id,
         project_id=project_id,
@@ -110,6 +113,11 @@ def save_uploaded_document(
     content_type: str,
     file_bytes: bytes
 ) -> Document:
+    try:
+        parse_document_content(filename, file_bytes)
+    except DocumentParserError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     ensure_storage_dir()
     doc_id = uuid.uuid4()
     safe_filename = f"{doc_id}_{Path(filename).name}"

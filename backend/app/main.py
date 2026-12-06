@@ -31,8 +31,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_build_cors_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Accept", "Authorization", "Content-Type", "X-CSRF-Token", "X-Requested-With"],
 )
 
 _STAGING_INGEST_RE = re.compile(
@@ -93,10 +93,31 @@ async def security_headers(request: Request, call_next):
         response.headers["Vary"] = "Origin"
 
     connect_sources = "'self'" if settings.FASTAPI_ENV == "production" else "'self' http://127.0.0.1:4173 http://localhost:4173 http://127.0.0.1:8000 http://127.0.0.1:8001"
-    response.headers.update({"X-Request-ID": request.state.request_id, "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY", "Cache-Control": "no-store",
+    is_api_route = request.url.path.startswith("/api/")
+    existing_cache_control = response.headers.get("Cache-Control", "")
+    cache_control = (
+        "no-store, no-cache, must-revalidate, max-age=0"
+        if is_api_route or not existing_cache_control
+        else existing_cache_control
+    )
+    response.headers.update({
+        "X-Request-ID": request.state.request_id,
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "X-Frame-Options": "DENY",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "X-Permitted-Cross-Domain-Policies": "none",
+        "Cache-Control": cache_control,
+        "Pragma": "no-cache",
+        "CDN-Cache-Control": "no-store",
+        "Vercel-CDN-Cache-Control": "no-store",
         "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-        "Content-Security-Policy": f"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src {connect_sources}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"})
+        "Content-Security-Policy": (
+            f"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            f"img-src 'self' data: blob:; font-src 'self' data:; connect-src {connect_sources}; "
+            f"object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        ),
+    })
     if settings.FASTAPI_ENV != "development":
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response

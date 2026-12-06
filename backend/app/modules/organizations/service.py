@@ -17,6 +17,7 @@ from sqlmodel import Session, select
 from app.core.config import settings
 from app.core.db import engine
 from app.core.supabase import get_or_create_supabase_user, verify_supabase_token
+from app.core.url_safety import validate_external_url
 from app.models import User
 from .models import AuditEvent, Membership, Organization, Project, ProjectRole, RateBucket, WebSession, now
 
@@ -248,13 +249,13 @@ def project_access(db: Session, user: User, project_id: uuid.UUID, roles: set[st
 
 
 def staging_origin(value: str) -> str:
-    parsed = urlsplit(value)
-    allowed_local = parsed.hostname in {"localhost", "127.0.0.1"}
-    if parsed.scheme != "https" and not (allowed_local and parsed.scheme == "http"):
-        raise HTTPException(422, "Staging origin must use HTTPS")
-    if not parsed.hostname or parsed.username or parsed.password or parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
-        raise HTTPException(422, "Enter an origin without path, credentials, query or fragment")
-    return value.rstrip("/")
+    return validate_external_url(
+        value,
+        allow_http_local=(settings.FASTAPI_ENV != "production"),
+        allow_path=False,
+        field_name="Staging origin",
+        resolve_dns=False,
+    )
 
 
 def send_action_email(email: str, subject: str, path: str, token: str) -> None:
@@ -278,7 +279,7 @@ def send_action_email(email: str, subject: str, path: str, token: str) -> None:
             }
         }
         try:
-            with httpx.Client(timeout=30.0) as client:
+            with httpx.Client(timeout=30.0, follow_redirects=False) as client:
                 resp = client.post(url, json=body, headers=headers, params={"redirect_to": invite_url})
                 if resp.status_code < 400:
                     logger.info(f"Action email successfully dispatched via Supabase Auth GoTrue for {email}")
